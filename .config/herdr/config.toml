@@ -176,6 +176,18 @@ description = "pick a url from the pane"
 width = "80%"
 height = "80%"
 
+[[keys.command]]
+key = "prefix+r"
+type = "plugin_action"
+command = "knakayama.project-review.toggle"
+description = "project review: toggle"
+
+[[keys.command]]
+key = "prefix+shift+r"
+type = "plugin_action"
+command = "knakayama.project-review.select"
+description = "project review: select repo"
+
 [ui]
 # Sidebar width (auto-scaled based on workspace names, this sets the default)
 # sidebar_width = 26
@@ -288,7 +300,7 @@ height = "80%"
 # herdr = show in-app toasts
 # terminal = ask the outer terminal to show a desktop notification
 # system = ask the OS notification service directly
-# delivery = "off"
+delivery = "herdr"
 # delay_seconds = 1
 
 [ui.toast.herdr]
@@ -361,3 +373,5 @@ pane_history = false
 # Maximum scrollback buffer size in bytes retained per pane terminal.
 # Matches Ghostty's default scrollback-limit behavior.
 # scrollback_limit_bytes = 10000000
+
+
