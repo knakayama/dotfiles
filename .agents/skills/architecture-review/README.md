@@ -7,7 +7,7 @@ metadata in [sources.json](references/sources.json) and the output format in
 
 ## Install and sync
 
-Use Python 3.9+ with the standard library on Linux or macOS. From the dotfiles root,
+Use uv and Python 3.15+ on Linux or macOS. From the dotfiles root,
 install just this skill into an existing or new **real** skills directory with a free
 destination name.
 
@@ -15,17 +15,21 @@ destination name.
 mkdir -p "$HOME/.agents/skills"
 ln -s "$PWD/.agents/skills/architecture-review" "$HOME/.agents/skills/"
 cd "$HOME/.agents/skills/architecture-review"
-python3 scripts/sync-knowledge.py list
-python3 scripts/sync-knowledge.py sync sorane
-python3 scripts/sync-knowledge.py status
+uv run --no-config scripts/sync-knowledge.py list
+uv run --no-config scripts/sync-knowledge.py sync sorane
+uv run --offline --no-config scripts/sync-knowledge.py status
 ```
 
-If you already install this checkout with `go run main.go -link`, its manifest glob
-includes this directory. Skip the manual link. Both `-link` and `-clean` affect other
-dotfiles. On a fresh home the existing installer can exit after linking skills if
-the destination Karabiner configuration is missing.
+If you already ran `uv run install.py link` from the dotfiles root, skip the manual
+link and change into the installed skill directory. Both `link` and `clean` affect
+other dotfiles.
 
-Only explicit sync contacts the network. Repeat it to update. The [book page](https://sorane.dev/books/security/)
+The script declares its Python requirement and empty dependency list inline
+(PEP 723). uv may download Python during setup. Prepare a compatible interpreter
+before offline review and allow writes to uv's own cache. Run from the trusted
+skill directory. Only explicit sync fetches book content. Repeat it to update.
+
+The [book page](https://sorane.dev/books/security/)
 links the canonical English [UTF-8 text](https://sorane.dev/books/security/llms-full.txt).
 The [contents](https://sorane.dev/books/security/toc) cover chapters 0–11 and appendices
 A–E. The importer uses the 21 source markers, including front and back matter.
@@ -42,7 +46,7 @@ Index links use validated filenames. Chapter titles with unsupported markup fall
 to filenames. Offline status checks each file against the manifest before returning
 the index path. Only the selected sections need to enter the model context.
 
-Run `python3 scripts/sync-knowledge.py sync sorane` to repair damaged files or
+Run `uv run --no-config scripts/sync-knowledge.py sync sorane` to repair damaged files or
 upgrade a snapshot created before section indexes were added. Sync reuses a
 valid snapshot or builds a replacement in a separate directory with a unique suffix.
 It verifies the candidate before atomically switching `current`. Old directories
@@ -124,8 +128,8 @@ Create `profiles/work.json` alongside the personal profile.
 ```
 
 From the skill directory, inspect selection with
-`python3 scripts/sync-knowledge.py list --profile work` and verify availability with
-`python3 scripts/sync-knowledge.py status --profile work`. Status reads selected
+`uv run --offline --no-config scripts/sync-knowledge.py list --profile work` and verify availability with
+`uv run --offline --no-config scripts/sync-knowledge.py status --profile work`. Status reads selected
 local files to check decoding and compute SHA-256. Only the documented metadata
 fields, file path and digest are returned.
 Treat output, paths and error messages as private.
@@ -159,9 +163,11 @@ implemented. There is no automatic retrieval, semantic search or compliance cert
 
 ## Verification
 
-From this directory run `python3 -B -m unittest discover -s tests -v` with Git and
-the Go compiler available. Tests use temporary storage, generated fictional text,
-a mock download and a disposable installer checkout. No external services are needed.
+From the dotfiles root, use `uv sync --locked` followed by
+`uv run pytest .agents/skills/architecture-review/tests/` with Git available.
+Skill tests use temporary storage, generated fictional text and a mock download.
+The root installer suite exercises symlink installation in a disposable checkout.
+No external services are needed after setup.
 
 Evaluate model quality separately. Give the agent only the following fictional design
 and ask for a public security review with a synced index. Record model, source revision

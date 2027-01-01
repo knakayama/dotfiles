@@ -14,12 +14,13 @@ All scenarios are fictional. Keep reports and run records outside Git.
 ```sh
 run=$(mktemp -d)
 for case_id in maple quartz cedar; do
-  python3 tests/evaluations/prepare.py "$case_id" "$run/$case_id"
+  uv run --no-config tests/evaluations/prepare.py "$case_id" "$run/$case_id"
 done
 ```
 
 3. Transfer only the contents of one packet into a fresh, isolated reviewer
-   environment. Provide the pre-synced public snapshot read-only under its XDG
+   environment with uv, a locally available Python 3.15 and a writable uv cache.
+   Provide the pre-synced public snapshot read-only under its XDG
    data home. Exclude the checkout, installed copies of this skill, other packets,
    chat history, rubrics, prior reports and private profiles. Disable external
    search and access to other reviewers. A copied folder alone provides no isolation.

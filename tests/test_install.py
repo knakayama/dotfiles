@@ -1,0 +1,186 @@
+"""Exercise the installer against a disposable checkout and home."""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+SKILLS = Path(".agents/skills")
+IPYTHON = Path(".ipython/profile_default/ipython_config.py")
+KARABINER = Path(".config/karabiner/karabiner.json")
+
+
+@pytest.fixture
+def repo(tmp_path: Path) -> Path:
+    root = tmp_path / "checkout"
+    root.mkdir()
+    shutil.copy(ROOT / "install.py", root)
+    for name in (
+        IPYTHON,
+        KARABINER,
+        Path(".zshrc"),
+        Path(".config/direnv/config"),
+        Path(".agents/preferences"),
+        SKILLS / "demo/SKILL.md",
+        SKILLS / "ignore/info",
+    ):
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_text("fixture")
+    return root
+
+
+@pytest.fixture
+def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    path = tmp_path / "home"
+    path.mkdir()
+    monkeypatch.setenv("HOME", str(path))
+    return path
+
+
+def run(repo: Path, *args: str, code: int = 0) -> str:
+    result = subprocess.run(
+        [sys.executable, repo / "install.py", *args],
+        cwd=repo.parent,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == code, result.stdout + result.stderr
+    return result.stdout
+
+
+def test_link_clean_and_reinstall(repo: Path, home: Path) -> None:
+    for ignored in (".venv", ".ruff_cache", ".python-version", ".pytest_cache", ".env"):
+        (repo / ignored).touch()
+    for action in ("link", "link", "clean", "link"):
+        run(repo, action)
+        for rel in (".zshrc", ".config/direnv", IPYTHON, ".agents/preferences", SKILLS / "demo"):
+            target = home / rel
+            if action == "clean":
+                assert not target.is_symlink()
+            else:
+                assert target.readlink() == repo / rel
+        assert not (home / SKILLS / "ignore").exists()
+        assert {p.name for p in home.iterdir()} <= {".agents", ".config", ".ipython", ".zshrc"}
+        assert (home / KARABINER).read_text() == "fixture"
+        assert not (home / KARABINER).is_symlink()
+    assert "linked:" in run(repo, "status")
+
+
+def test_skills_and_offline_script_from_unrelated_project(repo: Path, home: Path) -> None:
+    shutil.copytree(ROOT / SKILLS, repo / SKILLS, dirs_exist_ok=True, symlinks=True)
+    unrelated = home / SKILLS / "unrelated"
+    unrelated.mkdir(parents=True)
+    project = home / "other-project"
+    project.mkdir()
+    (project / "pyproject.toml").write_text(
+        '[project]\nname="sample"\nversion="1.0"\ndependencies=["unavailable-sample"]\n'
+    )
+    for action in ("link", "link", "clean"):
+        run(repo, action)
+        for manifest in (repo / SKILLS).glob("*/SKILL.md"):
+            link = home / SKILLS / manifest.parent.name
+            if action == "clean":
+                assert not link.is_symlink()
+            else:
+                assert link.resolve() == manifest.parent
+        assert unrelated.is_dir()
+    run(repo, "link")
+    script = home / SKILLS / "architecture-review/scripts/sync-knowledge.py"
+    output = subprocess.check_output(
+        ["uv", "run", "--offline", "--no-config", "--python", sys.executable, script, "list"],
+        env={**os.environ, "UV_CACHE_DIR": str(home / "cache")},
+        cwd=project,
+    )
+    assert json.loads(output)["id"] == "sorane"
+    assert {p.name for p in project.iterdir()} == {"pyproject.toml"}
+
+
+def test_dry_run_and_status(repo: Path, home: Path) -> None:
+    assert "missing:" in run(repo, "status")
+    assert "dry-run link:" in run(repo, "link", "--dry-run")
+    assert not list(home.iterdir())
+    run(repo, "link")
+    assert "dry-run unlink:" in run(repo, "clean", "--dry-run")
+    assert (home / ".zshrc").is_symlink()
+
+
+@pytest.mark.parametrize("kind", ["file", "directory", "foreign-link", "dangling"])
+def test_preserve_conflicts(repo: Path, home: Path, kind: str) -> None:
+    path = home / ".zshrc"
+    if kind == "directory":
+        path.mkdir()
+    elif kind == "file":
+        path.write_text("personal")
+    else:
+        other = home / "other"
+        if kind == "foreign-link":
+            other.touch()
+        path.symlink_to(other)
+    before = path.lstat()
+    assert "conflict:" in run(repo, "link", code=1)
+    run(repo, "clean")
+    assert path.lstat() == before
+
+
+@pytest.mark.parametrize("legacy", [Path(".agents"), SKILLS, Path(".ipython")])
+def test_legacy_directory_link(repo: Path, home: Path, legacy: Path) -> None:
+    link = home / legacy
+    link.parent.mkdir(exist_ok=True)
+    link.symlink_to(os.path.relpath(repo / legacy, link.parent))
+    run(repo, "link", "--dry-run")
+    assert link.is_symlink()
+    run(repo, "link")
+    assert link.is_dir()
+    assert not link.is_symlink()
+    run(repo, "clean")
+    assert (repo / IPYTHON).read_text() == "fixture"
+    assert (repo / SKILLS / "demo/SKILL.md").is_file()
+
+
+@pytest.mark.parametrize("parent", [".agents", ".agents/skills", ".config", ".ipython"])
+def test_foreign_parent(repo: Path, home: Path, parent: str) -> None:
+    other = repo.parent / "other"
+    other.mkdir()
+    link = home / parent
+    link.parent.mkdir(exist_ok=True)
+    link.symlink_to(other)
+    for action in ("link", "clean"):
+        assert "blocked:" in run(repo, action, code=1)
+        assert not list(other.iterdir())
+        assert link.is_symlink()
+
+
+def test_karabiner_never_overwrites(repo: Path, home: Path) -> None:
+    path = home / KARABINER
+    path.parent.mkdir(parents=True)
+    path.write_text("personal")
+    run(repo, "link")
+    assert path.read_text() == "personal"
+    path.rename(path.with_suffix(".bak"))
+    path.symlink_to(home / "absent")
+    run(repo, "link")
+    assert path.is_symlink()
+    assert not (home / "absent").exists()
+
+
+def test_stale_skill_cleanup(repo: Path, home: Path) -> None:
+    run(repo, "link")
+    (repo / SKILLS / "demo").rename(repo / SKILLS / "renamed")
+    run(repo, "clean")
+    assert not (home / SKILLS / "demo").is_symlink()
+
+
+def test_submodule(repo: Path, home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    git = home / "git"
+    git.write_text('#!/bin/sh\npwd\necho "$@"\nexit 7\n')
+    git.chmod(0o700)
+    monkeypatch.setenv("PATH", str(home))
+    assert run(repo, "submodule", code=7).splitlines() == [
+        str(repo.resolve()),
+        "submodule update --init --recursive",
+    ]

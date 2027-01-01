@@ -1,3 +1,8 @@
+# /// script
+# requires-python = ">=3.15"
+# dependencies = []
+# ///
+
 """Manage public snapshots and resolve explicitly selected local references."""
 
 import argparse
@@ -7,9 +12,10 @@ import os
 import re
 import sys
 import tempfile
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from http.client import HTTPException
 from pathlib import Path
+from typing import TypedDict
 from urllib.request import Request, urlopen
 from uuid import uuid4
 
@@ -61,29 +67,42 @@ def digest(raw):
 
 
 def valid_chapters(names):
-    return (isinstance(names, list) and len(set(names)) == len(SORANE_SECTIONS)
-            and all(re.fullmatch(r"[0-9]{2}-[a-z0-9-]+\.md", n) for n in names)
-            and [int(n[:2]) for n in names] == SORANE_SECTIONS)
+    return (
+        isinstance(names, list)
+        and len(set(names)) == len(SORANE_SECTIONS)
+        and all(re.fullmatch(r"[0-9]{2}-[a-z0-9-]+\.md", n) for n in names)
+        and [int(n[:2]) for n in names] == SORANE_SECTIONS
+    )
 
 
 def split_book(raw):
     text = raw.decode("utf-8").replace("\r\n", "\n")
     parts = re.split(r"^---\n\nSource: ([^\n]+)\n\n", text, flags=re.M)
     names = parts[1::2]
-    if ("SORANE-SEC-BOOK" not in parts[0] or not valid_chapters(names)
-            or text.count("\nSource: ") != len(names)):
+    if (
+        "SORANE-SEC-BOOK" not in parts[0]
+        or not valid_chapters(names)
+        or text.count("\nSource: ") != len(names)
+    ):
         raise ValueError("unexpected Sorane document structure")
-    chapters = dict(zip(names, parts[2::2]))
+    chapters = dict(zip(names, parts[2::2], strict=True))
     build = re.search(r"^\| Build Identifier \| ([^|\n]+) \|$", parts[-1], re.M)
     if not build or any(not body.strip() for body in chapters.values()):
         raise ValueError("incomplete book or missing build identifier")
     return chapters, build[1]
 
 
-def section_index(body):
+class Section(TypedDict):
+    level: int
+    title: str
+    start_line: int
+    end_line: int
+
+
+def section_index(body: str) -> list[Section]:
     """Index ATX sections by inclusive line range, skipping fenced examples."""
-    sections = []
-    pending = []
+    sections: list[Section] = []
+    pending: list[Section] = []
     fence = None
     lines = body.split("\n")
     if lines[-1] == "":
@@ -108,7 +127,7 @@ def section_index(body):
             pending.pop()["end_line"] = number - 1
         title = re.sub(r"[ \t]+#+[ \t]*$", "", heading[2] or "").strip()
         if level > 1 and title:
-            entry = dict(level=level, title=title, start_line=number, end_line=len(lines))
+            entry = Section(level=level, title=title, start_line=number, end_line=len(lines))
             sections.append(entry)
             pending.append(entry)
     return sections
@@ -127,8 +146,12 @@ def verify_snapshot(folder, source, key, expected=None):
     if not isinstance(manifest, dict) or any(manifest.get(k) != v for k, v in source.items()):
         raise ValueError("snapshot source mismatch")
     names = manifest["chapters"]
-    if (manifest["sha256"] != key or not manifest["revision"] or not manifest["fetched_at"]
-            or not valid_chapters(names)):
+    if (
+        manifest["sha256"] != key
+        or not manifest["revision"]
+        or not manifest["fetched_at"]
+        or not valid_chapters(names)
+    ):
         raise ValueError("invalid snapshot")
     datetime.fromisoformat(manifest["fetched_at"])
     if expected and manifest != dict(expected, fetched_at=manifest["fetched_at"]):
@@ -141,12 +164,22 @@ def verify_snapshot(folder, source, key, expected=None):
     for relative in ["index.md", *sections, *("chapters/" + name for name in names)]:
         path = child(folder, relative)
         record = manifest["files"][relative]
-        if (not path.is_file() or not record["size"] or path.stat().st_size != record["size"]
-                or file_record(path.read_bytes()) != record):
+        if (
+            not path.is_file()
+            or not record["size"]
+            or path.stat().st_size != record["size"]
+            or file_record(path.read_bytes()) != record
+        ):
             raise ValueError(f"damaged {relative}, run sync sorane")
-    return dict(source, path=str(folder / "index.md"), chapters=names, sha256=key,
-                sections=sections,
-                revision=manifest["revision"], fetched_at=manifest["fetched_at"])
+    return dict(
+        source,
+        path=str(folder / "index.md"),
+        chapters=names,
+        sha256=key,
+        sections=sections,
+        revision=manifest["revision"],
+        fetched_at=manifest["fetched_at"],
+    )
 
 
 def current_folder(root):
@@ -168,12 +201,12 @@ def prepare_snapshot(root, stage, source, manifest):
         active = current_folder(root)
         if active.name[:64] == key:
             target = active
-    except (FileNotFoundError, ValueError):
+    except FileNotFoundError, ValueError:
         pass  # First sync or an invalid pointer. Never write through the pointer.
     if target.exists():
         try:
             return target, verify_snapshot(target, source, key, manifest)
-        except (OSError, ValueError, KeyError, TypeError):
+        except OSError, ValueError, KeyError, TypeError:
             # Preserve the old directory, including any readers still using it.
             target = child(root, f"{key}-{uuid4().hex}")
     stage.rename(target)
@@ -213,10 +246,18 @@ def sync(source):
         data = "".join(index).encode("utf-8")
         (stage / "index.md").write_bytes(data)
         files["index.md"] = file_record(data)
-        manifest = dict(source, revision=revision, sha256=digest(raw), chapters=list(chapters),
-                        sections=[section_path(name) for name in chapters],
-                        files=files, fetched_at=datetime.now(timezone.utc).isoformat())
-        (stage / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        manifest = dict(
+            source,
+            revision=revision,
+            sha256=digest(raw),
+            chapters=list(chapters),
+            sections=[section_path(name) for name in chapters],
+            files=files,
+            fetched_at=datetime.now(UTC).isoformat(),
+        )
+        (stage / "manifest.json").write_text(
+            json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
+        )
         target, result = prepare_snapshot(root, stage, source, manifest)
         pointer = Path(tmp) / "current"
         pointer.write_text(target.name + "\n", encoding="ascii")
@@ -226,14 +267,29 @@ def sync(source):
 
 def local_metadata(item):
     key = item["id"]
-    if (item["method"] != "local" or item["location"] != f"local/{key}.md"
-            or item["classification"] != "private"
-            or not isinstance(item["domains"], list) or not item["domains"]
-            or not all(isinstance(value, str) and value.strip()
-                       for value in [item["name"], item["version"], *item["domains"]])):
+    if (
+        item["method"] != "local"
+        or item["location"] != f"local/{key}.md"
+        or item["classification"] != "private"
+        or not isinstance(item["domains"], list)
+        or not item["domains"]
+        or not all(
+            isinstance(value, str) and value.strip()
+            for value in [item["name"], item["version"], *item["domains"]]
+        )
+    ):
         raise ValueError(f"invalid local source: {key}")
-    fields = ("id", "name", "type", "authority", "domains", "classification",
-              "version", "method", "location")
+    fields = (
+        "id",
+        "name",
+        "type",
+        "authority",
+        "domains",
+        "classification",
+        "version",
+        "method",
+        "location",
+    )
     return {field: item[field] for field in fields}
 
 

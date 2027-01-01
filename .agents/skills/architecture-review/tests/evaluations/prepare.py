@@ -1,3 +1,8 @@
+# /// script
+# requires-python = ">=3.15"
+# dependencies = []
+# ///
+
 """Prepare one fictional review for transfer into an isolated environment."""
 
 import argparse
@@ -34,4 +39,4 @@ if __name__ == "__main__":
     try:
         main()
     except OSError as error:
-        raise SystemExit(str(error))
+        raise SystemExit(str(error)) from error
