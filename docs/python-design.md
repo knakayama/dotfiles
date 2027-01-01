@@ -41,10 +41,13 @@ so the reviewer cannot read the scoring rubric through that link.
 The installer checks the exact managed path at the end of a link target,
 then resolves the checkout directory before it. This accepts checkout aliases
 without collapsing `..` across symlinks or following the final target.
-Cleanup includes missing entries in the managed lists and removed skills.
-It skips foreign parent links to avoid writing through them.
-Legacy links to this checkout's `.agents` or
-`.agents/skills` migrate to individual entries on install.
+Legacy links to this checkout's `.agents` or `.agents/skills` migrate to
+individual entries on install.
+
+An external parent link blocks an active destination. Cleanup separately
+looks for stale links to missing files, retired IPython paths and removed
+skills. It skips candidates under external links. For example, a symlinked
+`~/.aws` does not block cleanup when the checkout has no AWS alias.
 
 Karabiner edits its configuration in place, so the installer copies it only
 when missing. It closes a temporary file in the destination directory before
@@ -60,20 +63,22 @@ Use the following command from the trusted skill directory with Python 3.15+
 already available.
 
 ```sh
-uv run --offline --no-config --no-env-file --no-project --isolated --python '>=3.15' python -I scripts/sync-knowledge.py status
+sh scripts/review-sources.sh status
 ```
 
-The scripts declare their requirements in [PEP 723](https://peps.python.org/pep-0723/)
-metadata for direct uv execution. The review command explicitly selects Python
-and its empty environment so isolation applies before Python imports any code.
+The [launcher](../.agents/skills/architecture-review/scripts/review-sources.sh)
+keeps the Python requirement and uv options in one place. It locates the CLI
+relative to itself, so a symlinked installation and a standalone evaluation
+packet use the same command.
 
 - `--no-config --no-env-file --no-project` skips uv configuration, dotenv
   files and project discovery.
 - `--isolated` creates a temporary environment. Python's `-I` ignores
   `PYTHONPATH` and other `PYTHON*` settings and omits the user site and
   script directory from the import path.
-- `--offline` limits uv's network access. The script reads local files for
-  `status` and downloads the book only on an explicit `sync sorane`.
+- `UV_OFFLINE=1` keeps uv offline for every command except `sync`.
+  The CLI reads local files for `list` and `status`. Only `sync sorane`
+  downloads the book.
 
 The [review guide](../.agents/skills/architecture-review/README.md) explains
 how to keep profiles and reference material in XDG storage outside Git.
