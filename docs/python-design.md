@@ -23,9 +23,7 @@ Python file, including skill scripts and tests.
   arguments, unsound returns, possibly unresolved references, dynamic
   function decorator returns and blanket ignores. Warnings fail the check.
   Scope exceptions to the specific diagnostic and line.
-- pytest discovers both `tests/` and `.agents/skills/*/tests/`. The
-  [integration tests](../tests/test_install.py) use the mise executable
-  on PATH and temporary home directories. Skill tests use fictional downloads.
+- pytest discovers tests in `.agents/skills/*/tests/`. Skill tests use fictional downloads.
 
 ## Keep skills independent
 

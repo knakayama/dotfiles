@@ -178,7 +178,6 @@ implemented. There is no automatic retrieval, semantic search or compliance cert
 From the dotfiles root, use `uv sync --locked` followed by
 `uv run pytest .agents/skills/architecture-review/tests/` with Git available.
 Skill tests use temporary storage, generated fictional text and a mock download.
-The root tests use mise to install skills into a temporary home.
 No external services are needed after setup.
 
 Evaluate model quality separately. Give the agent only the following fictional design

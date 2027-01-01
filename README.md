@@ -62,8 +62,8 @@ uv sync --locked
 mise run check
 ```
 
-Use `mise run format` to apply formatting or `uv run --locked pytest tests/`
-to run only the dotfile integration tests. See the [Python design](docs/python-design.md)
+Use `mise run format` to apply formatting and `mise run test` to run the skill tests.
+See the [Python design](docs/python-design.md)
 for the development environment and review isolation.
 
 ## CI and dependency updates
