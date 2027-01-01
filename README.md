@@ -56,3 +56,16 @@ Use `uv run ruff format .` to apply formatting. For a focused test run,
 pass `tests/` or `.agents/skills/architecture-review/tests/` to `uv run pytest`.
 See the [Python design](docs/python-design.md) for how the installer manages
 links and how skills run independently of the project under review.
+
+## CI and dependency updates
+
+[CI](.github/workflows/ci.yaml) runs on pull requests, pushes to `main` and
+manual dispatch. It checks the Actions lock, workflow syntax, YAML files,
+the review launcher and the Python checks above. Use `.yaml` for YAML files.
+When changing an action version, run
+[`gh actions-lock`](https://github.com/github/gh-actions-lock) and commit
+the updated `.github/workflows/actions.lock` with the workflow.
+
+[Dependabot](.github/dependabot.yaml) checks uv and GitHub Actions monthly.
+Each ecosystem has one open version-update PR at a time. Security updates
+are grouped separately. The version cooldowns apply to routine updates.
