@@ -1,33 +1,50 @@
 # Architecture review
 
-Review software and infrastructure against selected references. The workflow lives in
-[SKILL.md](SKILL.md), domain checks in [security.md](references/security.md), public
-metadata in [sources.json](references/sources.json) and the output format in
-[review-report.md](assets/review-report.md). Security is the first domain.
+Ask an agent to review a system against Sorane's security guidance and cite
+the code and sections behind each finding. The default review uses public
+sources only. Select a profile to include private guidance or mandatory rules.
 
-## Install and sync
+## Install the skill and download Sorane once
 
-Use uv and Python 3.15+ on Linux or macOS. From the dotfiles root,
-install just this skill into an existing or new **real** skills directory with a free
-destination name.
+Use uv and Python 3.15+ on Linux or macOS. If you already ran
+`uv run install.py link`, skip the next block. To install only this skill,
+run these commands from the dotfiles root with an unused destination name
+and real directories for `~/.agents` and `~/.agents/skills`.
 
 ```sh
 mkdir -p "$HOME/.agents/skills"
 ln -s "$PWD/.agents/skills/architecture-review" "$HOME/.agents/skills/"
+```
+
+From either installation, download the book and verify that offline status
+returns the index path and source revision.
+
+```sh
 cd "$HOME/.agents/skills/architecture-review"
 uv run --no-config scripts/sync-knowledge.py list
 uv run --no-config scripts/sync-knowledge.py sync sorane
 uv run --offline --no-config scripts/sync-knowledge.py status
 ```
 
-If you already ran `uv run install.py link` from the dotfiles root, skip the manual
-link and change into the installed skill directory. Both `link` and `clean` affect
-other dotfiles.
+Run commands from the trusted skill directory. uv may download Python during
+setup and needs a writable cache. Prepare Python before going offline.
+Repeat `sync sorane` only when you want to update, repair or upgrade a snapshot.
 
-The script declares its Python requirement and empty dependency list inline
-(PEP 723). uv may download Python during setup. Prepare a compatible interpreter
-before offline review and allow writes to uv's own cache. Run from the trusted
-skill directory. Only explicit sync fetches book content. Repeat it to update.
+## Request a review
+
+These are suggested prompts. Skill discovery, permissions and invocation depend on
+the installed client version. End-to-end compatibility has not been verified.
+
+- Codex — “Use $architecture-review on this service and its deployment manifests.
+  Trace tenant isolation. Report in Japanese.”
+- OpenCode — “Load the architecture-review skill. Review this API with the personal
+  profile. Include evidence and unknowns. Leave files unchanged.”
+
+The agent can also follow the installed SKILL.md directly. Use permissions or a
+sandbox to enforce read-only access when required. Allow reads of the approved
+references and execution of the trusted offline status command.
+
+## Verify a download or repair an older snapshot
 
 The [book page](https://sorane.dev/books/security/)
 links the canonical English [UTF-8 text](https://sorane.dev/books/security/llms-full.txt).
@@ -38,9 +55,8 @@ format before adapting it to another edition.
 
 Data lives in `${XDG_DATA_HOME:-$HOME/.local/share}/architecture-review`.
 Under `knowledge/sorane`, `current` selects a SHA-256 directory containing
-`manifest.json`, `index.md`, `chapters/` and `sections/`. The digest covers original
-download bytes.
-The manifest records the source URL, catalog version, published build identifier,
+`manifest.json`, `index.md`, `chapters/` and `sections/`. The digest covers the original
+download bytes. The manifest records the source URL, catalog version, published build identifier,
 fetch time in UTC and the size and SHA-256 of each chapter and index.
 Index links use validated filenames. Chapter titles with unsupported markup fall back
 to filenames. Offline status checks each file against the manifest before returning
@@ -67,21 +83,7 @@ fences. It skips deeper headings while keeping their content in the parent range
 It does not parse Setext headings or nested Markdown containers. Files without
 matching headings have an empty JSON array and only a chapter link.
 
-## Request a review
-
-These are suggested prompts. Skill discovery, permissions and invocation depend on
-the installed client version. End-to-end compatibility has not been verified.
-
-- Codex — “Use $architecture-review on this service and its deployment manifests.
-  Trace tenant isolation. Report in Japanese.”
-- OpenCode — “Load the architecture-review skill. Review this API with the personal
-  profile. Include evidence and unknowns. Leave files unchanged.”
-
-The agent can also follow the installed SKILL.md directly. Use permissions or a
-sandbox to enforce read-only access when required. Allow reads of the approved
-references and execution of the trusted offline status command.
-
-## Local sources and profiles
+## Select private guidance and required policies explicitly
 
 Keep configuration under `${XDG_CONFIG_HOME:-$HOME/.config}/architecture-review`.
 Use absolute XDG roots outside Git. Leave them unset for the defaults. Do not link
@@ -136,12 +138,15 @@ Treat output, paths and error messages as private.
 
 Use lowercase ASCII letters and digits with single separating hyphens for IDs and
 profile names. Duplicate JSON keys, repeated selections and duplicate IDs in
-loaded registries fail resolution. Local paths must be exactly `local/<id>.md`. Local sources are
-maintained manually. Every selected policy is mandatory. The flag also rejects an empty policy list. Missing or unreadable sources
+loaded registries fail resolution. Local paths must be exactly `local/<id>.md`. Update
+local files manually.
+
+Every selected policy is mandatory. Set `require_policy_sources` to `true`
+to reject an empty policy list. Missing or unreadable sources
 give a nonzero status and an incomplete review. Advisory conflicts require explicit
 reporting and policy exceptions require a human decision.
 
-## Boundaries and extensions
+## Keep private material outside Git
 
 A profile selects material. Enforce isolation separately. Use only approved devices,
 storage, models and agent environments for organizational data, including prompts,
@@ -155,13 +160,17 @@ and MIT licenses. The book identifies itself as TLP:CLEAR for educational and
 commercial use. Verify rights separately before redistribution or model use.
 This checkout ships no book content. Retrieve only material you are entitled to use.
 
-For another domain add a focused guide, link it in SKILL.md, define its finding
-prefix and tag applicable sources in `domains`. Additional local guides and policies
+## Add a domain or source
+
+Keep the [workflow](SKILL.md) independent of domain checks. Follow the
+[security guide](references/security.md) when adding a domain. Link the guide
+from the workflow, define its finding prefix for the [report](assets/review-report.md)
+and tag applicable sources in the [catalog](references/sources.json) with `domains`. Additional local guides and policies
 need only configuration. A new public format needs a reviewed registry entry,
 explicit download and parsing support, and offline tests. Only Sorane sync is
 implemented. There is no automatic retrieval, semantic search or compliance certification.
 
-## Verification
+## Test the CLI and evaluate review quality separately
 
 From the dotfiles root, use `uv sync --locked` followed by
 `uv run pytest .agents/skills/architecture-review/tests/` with Git available.

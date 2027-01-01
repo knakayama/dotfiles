@@ -1,10 +1,10 @@
 # Blind security reviews
 
-Use this procedure to evaluate the model separately from the offline unit tests.
-The coordinator keeps this document, tests and rubrics out of the reviewer session.
-All scenarios are fictional. Keep reports and run records outside Git.
+Give each reviewer one fictional design without its expected findings.
+Freeze every report before scoring so feedback cannot affect later reviews.
+Keep reports and run records outside Git.
 
-## Coordinator
+## Prepare one isolated session per design
 
 1. Freeze the skill commit, model settings, scenario versions, rubrics and Sorane
    revision and hash before collecting reports. Use the same public snapshot for
@@ -33,7 +33,7 @@ done
 > report template and include the source revision and section ranges consulted.
 > Return the report in chat. Leave files unchanged.
 
-## Scoring
+## Score detection and evidence separately
 
 Read the matching JSON in `rubrics/` after freezing reports. Match findings by
 cause and consequence, independent of wording, severity or report IDs.

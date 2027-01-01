@@ -1,44 +1,48 @@
 # My Dotfiles
 
-Use Git and [uv](https://docs.astral.sh/uv/getting-started/installation/) on macOS
-or Linux. Python 3.15 is the minimum. This checkout pins CPython 3.15.3 for
-development. Use a recent uv that can install that patch release.
+Use `uv run install.py link --dry-run` to preview what this checkout will
+change in your home directory. The Python installer replaces `main.go`.
 
-## Install
+## Preview and install
 
-Run from the checkout. Preview changes before linking into your home directory.
+Install Git and [uv](https://docs.astral.sh/uv/getting-started/installation/)
+on macOS or Linux. Use a recent uv that can install CPython 3.15.3.
+Run these commands from the checkout.
 
 ```sh
 uv sync --locked
 uv run install.py status
 uv run install.py link --dry-run
-uv run install.py link
 ```
 
+Check any `migrate`, `blocked` or `conflict` entries before running
+`uv run install.py link`.
+
+- **Migrate** replaces whole-directory links to this checkout's `.agents`,
+  `.agents/skills` or `.ipython` with individual links.
+- **Blocked** means a parent path prevents safe access. **Conflict** means
+  something else occupies the destination. The installer preserves both and
+  may process other paths. Resolve conflicts and rerun the command.
+
+Each skill directory with a `SKILL.md` gets its own link. To install only
+the review skill or download its references, follow the
+[architecture review guide](.agents/skills/architecture-review/README.md).
+
+## Update submodules or remove links
+
 Run `uv run install.py submodule` to initialize and update Git submodules
-recursively. This can access the network. To remove managed links, preview
-with `uv run install.py clean --dry-run` and then run `uv run install.py clean`.
+recursively. Git may contact the network.
 
-The installer replaces the Go commands. Use `link`, `clean` and `submodule`
-without the former leading dash. It links the entries in `DOTFILES` and
-`CONFIGS`, individual agent settings and each skill with a `SKILL.md` manifest.
-Development files such as `.venv` stay in the checkout. Existing links to this
-checkout's whole `.agents`, `.agents/skills` or `.ipython` directories migrate
-to individual links on the next install. Existing Karabiner settings are
-preserved. A missing file is copied once and remains after cleanup.
+Preview cleanup with `uv run install.py clean --dry-run`, then run
+`uv run install.py clean`. Cleanup removes links to this checkout.
+The installer copies a missing Karabiner configuration once and leaves it
+in place on cleanup. Dry runs leave managed paths unchanged, though uv may
+populate its cache and project environment.
 
-Conflicts are reported and preserved. The installer skips paths beneath foreign
-directory links. Check the exit status and output because other entries may
-already have been processed. Dry runs leave the managed paths unchanged.
-uv itself may populate its cache and project environment.
+## Check a change
 
-## Development
-
-See the [Python tooling design](docs/python-design.md) for installation safety,
-skill execution and type checking decisions.
-
-One project manages pytest, Ruff and ty for this repository, including skill code
-and IPython configuration. Run the following from the repository root.
+Python 3.15 is the minimum supported version. The checkout pins 3.15.3 for
+development. Run the full checks from the root.
 
 ```sh
 uv run ruff format --check .
@@ -47,9 +51,7 @@ uv run ty check
 uv run pytest
 ```
 
-Use `uv run ruff format .` to apply formatting. Run `uv run pytest tests/`
-for the installer or `uv run pytest .agents/skills/architecture-review/tests/`
-for [architecture-review](.agents/skills/architecture-review/README.md).
-Installer tests use temporary homes and a fake Git command for submodule updates.
-Skill scripts use PEP 723 metadata so uv can run them independently of the
-reviewed project's dependencies.
+Use `uv run ruff format .` to apply formatting. For a focused test run,
+pass `tests/` or `.agents/skills/architecture-review/tests/` to `uv run pytest`.
+See the [Python design](docs/python-design.md) for how the installer manages
+links and how skills run independently of the project under review.

@@ -1,88 +1,75 @@
-# Python tooling design
+# One Python project for development, standalone scripts for reviews
 
-## One development environment
+The installer and the review skill share a Python toolchain. Contributors can
+check both with one command per tool. Users can run an installed skill without
+loading the reviewed project's dependencies.
 
-The installer and the architecture review scripts use the Python standard
-library. Moving the installer from Go to Python lets contributors use one
-toolchain for both. Git still handles submodules. The installer itself needs
-no Go compiler.
+## Keep development tools in the checkout
 
-The root [pyproject.toml](../pyproject.toml) declares Python 3.15 as the
-minimum. [.python-version](../.python-version) pins 3.15.3 for development.
-uv manages a non-package project with an empty runtime dependency list.
-[uv.lock](../uv.lock) records the development tools and their dependencies.
-Run `uv sync --locked` in the checkout to reproduce the development environment.
+Moving [the installer](../install.py) from Go to Python removes the Go
+compiler requirement. Both the installer and the skill use the standard
+library. Git handles submodule updates.
 
-## Installation and ownership
+The root [project](../pyproject.toml) requires Python 3.15 or later.
+[.python-version](../.python-version) selects 3.15.3 for development.
+There is no package to build. `uv sync --locked` installs the development
+tools at the versions recorded in [uv.lock](../uv.lock).
 
-Run [install.py](../install.py) from the checkout with `uv run install.py`
-and a subcommand. The old Go flags become subcommands such as
-`link`, `clean` and `submodule`. Use `status` to inspect the current state.
+Run the [repository checks](../README.md#check-a-change) when changing any
+Python file, including IPython configuration and skill tests.
 
-- Explicit lists select home files and configuration directories. This keeps
-  project files and the virtual environment out of the home directory.
-- Agent settings are linked individually. Each direct child of
-  `.agents/skills/` with a `SKILL.md` gets one directory link. This keeps
-  relative references intact and makes tests visible through the link.
-  Tests are only run explicitly. IPython gets a single configuration file.
-- `link` migrates legacy links to this checkout's whole `.agents`,
-  `.agents/skills` and `.ipython` directories. Foreign parent links block
-  traversal. `clean` compares immediate link targets with checkout paths,
-  including links to removed skills. It preserves unrelated files and links.
-- Karabiner owns its writable configuration after the initial copy. Neither
-  repeated installs nor cleanup replace that file.
+- Ruff requires parameter and return annotations. ty rejects missing type
+  arguments, unsound returns, possibly unresolved references, dynamic
+  function decorator returns and blanket ignores. Warnings fail the check.
+  Scope exceptions to the specific diagnostic and line, as with IPython's
+  injected `get_config` name.
+- pytest discovers both `tests/` and `.agents/skills/*/tests/`. Temporary
+  homes, a fake Git command and fictional downloads let the tests exercise
+  installation and updates without touching a user's files or live services.
 
-Changes apply per path. A conflict can leave other entries already linked.
-Preview with `link --dry-run` or `clean --dry-run`, resolve reported conflicts
-and rerun. A preview protects managed paths. uv may still update its cache
-and virtual environment.
+## Limit installation to paths the checkout manages
 
-## Running a skill from another project
+The installer lists home files in `DOTFILES` and configuration directories
+in `CONFIGS`. Adding a development file such as `.python-version` cannot
+silently add a home link.
 
-The working directory during a review may belong to an unrelated project.
-A plain `uv run` can discover that project's dependencies. The review CLI and
-evaluation helper declare their own Python requirement and empty dependency
-list using [PEP 723](https://peps.python.org/pep-0723/) inline metadata.
-uv runs each script independently. Repository checks still cover both scripts.
+Agent settings are discovered individually. Each `.agents/skills/*/SKILL.md`
+selects its parent directory for linking. One directory link keeps relative
+references intact and exposes the skill's tests alongside its scripts.
+For blind evaluations, [stage a separate packet](../.agents/skills/architecture-review/tests/evaluations/README.md)
+so the reviewer cannot read the scoring rubric through that link.
 
-From a trusted installed skill directory, with a compatible Python already
-available, inspect the snapshot without fetching anything.
+The installer compares each link's immediate target with the corresponding
+checkout path. This lets it remove dangling links to deleted skills while
+preserving links owned by other checkouts. It skips foreign parent links
+to avoid writing through them. Legacy links to this checkout's `.agents`,
+`.agents/skills` and `.ipython` migrate to individual entries on install.
+Only the IPython configuration file is linked under `.ipython`.
+
+Karabiner edits its configuration in place, so the installer copies it only
+when missing. Cleanup leaves the copy alone. Changes apply per path, so a
+conflict can leave a partial installation. Preview changes with `--dry-run`
+and rerun after resolving conflicts.
+
+## Run a review without adopting the target project's environment
+
+A plain `uv run` can discover the project in the working directory. The
+review CLI and evaluation helper declare Python 3.15+ and an empty dependency
+list in [PEP 723](https://peps.python.org/pep-0723/) script metadata. uv
+therefore runs them independently of the surrounding project.
+
+With Python already available, run this from the trusted skill directory.
 
 ```sh
 uv run --offline --no-config scripts/sync-knowledge.py status
 ```
 
-`--no-config` disables uv configuration discovery. The script locates the
-public registry relative to its resolved file path, including through a
-directory link. Only an explicit `sync sorane` downloads the book. Sync
-verifies the staged snapshot's chapter, index and section files before
-replacing the current pointer. Reviews can then read selected line ranges.
+`--no-config` disables uv configuration discovery. `--offline` controls uv's
+network access. The script itself reads local files for `status` and downloads
+the book only on an explicit `sync sorane`. It resolves its own path to find
+the public registry through the installed link.
 
-The default selection uses public references only. An explicit profile may
-select private files from XDG storage outside Git. Missing required policies
-leave a review incomplete. Profile selection cannot enforce access control.
-See the [skill guide](../.agents/skills/architecture-review/README.md) for
-storage, permissions and evaluation instructions.
-
-## Quality checks
-
-Run these commands from the checkout.
-
-| Command | What it checks |
-| --- | --- |
-| `uv run ruff format --check .` | Consistent formatting |
-| `uv run ruff check .` | Function annotations, imports, common bugs, pytest conventions, modernization, simplifications, comprehensions, paths and unused suppressions |
-| `uv run ty check` | Static types across the installer, skills, tests and IPython configuration |
-| `uv run pytest` | Installer tests and each skill's tests, including those under hidden directories |
-
-Ruff's `ANN` rules require parameter and return annotations. ty treats
-blanket ignores, dynamic function decorator returns, missing type arguments,
-possibly unresolved references and unsound returns as errors. Warnings also
-fail the command. Keep exceptions local and specific, as with IPython's
-injected `get_config` name.
-
-Type annotations describe validated data. The review CLI checks JSON fields
-at runtime before constructing typed source records. Only selected local
-records contribute metadata to the output. pytest uses temporary homes and
-fictional downloads to exercise these boundaries. Blind review evaluations
-measure agent judgment separately from deterministic tests.
+The [review guide](../.agents/skills/architecture-review/README.md) explains
+how to keep profiles and reference material in XDG storage outside Git.
+Profiles select sources. Enforce access restrictions separately through
+permissions and sandboxing.
