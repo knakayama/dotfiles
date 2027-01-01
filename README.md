@@ -1,68 +1,70 @@
 # My Dotfiles
 
-Use `uv run install.py link --dry-run` to preview what this checkout will
-change in your home directory. The Python installer replaces `main.go`.
+Use [mise](https://mise.jdx.dev/dotfiles.html) to preview and deploy the
+[declared dotfiles](mise.toml) on macOS or Linux. Installation needs Git
+and mise. CI tests mise 2026.12.23.
 
 ## Preview and install
 
-Install Git and [mise](https://mise.jdx.dev/getting-started.html) on macOS
-or Linux. From the checkout, review the [tool versions](.config/mise/config.toml)
-before trusting the configuration. With mise activated in your shell, run
+From the checkout, review `mise.toml` and the [global tool versions](.config/mise/config.toml).
+Check that parent directories such as `~/.config`, `~/.agents` and
+`~/.agents/skills` point where you expect. **mise follows parent symlinks**
+during installation and removal. Replace any old whole-directory links to
+this checkout with real directories before installing individual entries.
 
 ```sh
 mise trust
-mise install uv
-uv sync --locked
-uv run install.py status
-uv run install.py link --dry-run
+mise dot status
+mise dot apply --dry-run
 ```
 
-Check any `migrate`, `blocked` or `conflict` entries before running
-`uv run install.py link`.
+Review the full preview. mise combines project and global declarations.
+To limit an operation, append the target paths, for example
+`mise dot apply ~/.zshrc`. Resolve conflicts before applying. Avoid
+`--force`, which can replace personal files.
 
-- **Migrate** replaces whole-directory links to this checkout's `.agents` or
-  `.agents/skills` with individual links.
-- **Blocked** means a parent path prevents safe access. **Conflict** means
-  something else occupies the destination. The installer preserves both and
-  may process other paths. Resolve conflicts and rerun the command.
+```sh
+mise dot apply
+mise run submodule
+```
 
-The installer links only `~/.config/mise/config.toml`. If you already have
-a personal file there, the installer reports a conflict and preserves it.
-Review both files before choosing your global defaults. Other mise files
-stay in place. Run `mise ls --current` to check which versions take effect.
-The supplied Zsh configuration activates mise in new shells.
+The second command initializes Git submodules recursively and may contact
+the network. New Zsh sessions activate mise. Run `mise ls --current` to check
+which versions take effect.
 
-Each skill directory with a `SKILL.md` gets its own link. To install only
-the review skill or download its references, follow the
+Each skill has a directory link in `mise.toml`. Add one when introducing a
+skill. For a standalone installation and Sorane setup, see the
 [architecture review guide](.agents/skills/architecture-review/README.md).
 
-## Update submodules or remove links
+## Remove dotfiles
 
-Run `uv run install.py submodule` to initialize and update Git submodules
-recursively. Git may contact the network.
+**An unrestricted unapply can delete an unchanged Karabiner configuration**
+and affect other active mise declarations. The initial copy only runs when
+the file is missing. mise refuses to remove an edited copy by default.
 
-Preview cleanup with `uv run install.py clean --dry-run`, then run
-`uv run install.py clean`. Cleanup removes only links managed by this checkout.
-The installer copies a missing Karabiner configuration once and leaves it
-in place on cleanup. Dry runs leave managed paths unchanged, though uv may
-populate its cache and project environment.
+Preview all removals, then specify just the targets you want to remove.
+
+```sh
+mise dot unapply --dry-run
+mise dot unapply ~/.zshrc ~/.config/nvim
+```
+
+Run `mise dot unapply` without targets only if you intend to remove everything
+in the preview.
 
 ## Check a change
 
-Python 3.15 is the minimum supported version. The checkout pins 3.15.3 for
-development. Run the full checks from the root.
+With mise activated, install uv and run Ruff, ty and pytest.
 
 ```sh
-uv run ruff format --check .
-uv run ruff check .
-uv run ty check
-uv run pytest
+mise install uv
+uv sync --locked
+mise run check
 ```
 
-Use `uv run ruff format .` to apply formatting. For a focused test run,
-pass `tests/` or `.agents/skills/architecture-review/tests/` to `uv run pytest`.
-See the [Python design](docs/python-design.md) for how the installer manages
-links and how skills run independently of the project under review.
+Use `mise run format` to apply formatting and `mise run test` to run the skill tests.
+See the [Python design](docs/python-design.md)
+for the development environment and review isolation.
 
 ## CI and dependency updates
 

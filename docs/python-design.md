@@ -1,14 +1,9 @@
-# One Python project for development, standalone scripts for reviews
+# Python for development and standalone reviews
 
-The installer and the review skill share a Python toolchain. Contributors can
-check both with one command per tool. Users can run an installed skill without
-loading the reviewed project's dependencies.
+[mise](../mise.toml) deploys the dotfiles directly. Python runs the review
+CLI and repository checks. The CLI uses only the standard library.
 
 ## Keep development tools in the checkout
-
-Moving [the installer](../install.py) from Go to Python removes the Go
-compiler requirement. Both the installer and the skill use the standard
-library. Git handles submodule updates.
 
 [mise](../.config/mise/config.toml) selects the uv version both in the
 checkout and after installation. Run `mise install uv` to install only uv.
@@ -28,38 +23,14 @@ Python file, including skill scripts and tests.
   arguments, unsound returns, possibly unresolved references, dynamic
   function decorator returns and blanket ignores. Warnings fail the check.
   Scope exceptions to the specific diagnostic and line.
-- pytest discovers both `tests/` and `.agents/skills/*/tests/`. Temporary
-  homes, a fake Git command and fictional downloads let the tests exercise
-  installation and updates without touching a user's files or live services.
+- pytest discovers tests in `.agents/skills/*/tests/`. Skill tests use fictional downloads.
 
-## Limit installation to paths the checkout manages
+## Keep skills independent
 
-The installer lists home files in `DOTFILES` and configuration directories
-in `CONFIGS`. Adding a development file such as `.python-version` cannot
-silently add a home link.
-
-Agent settings are discovered individually. Each `.agents/skills/*/SKILL.md`
-selects its parent directory for linking. One directory link keeps relative
-references intact and exposes the skill's tests alongside its scripts.
-For blind evaluations, [stage a separate packet](../.agents/skills/architecture-review/tests/evaluations/README.md)
+Each skill directory gets its own symlink. Relative references resolve
+inside the skill, including its tests. For blind evaluations,
+[stage a separate packet](../.agents/skills/architecture-review/tests/evaluations/README.md)
 so the reviewer cannot read the scoring rubric through that link.
-
-The installer checks the exact managed path at the end of a link target,
-then resolves the checkout directory before it. This accepts checkout aliases
-without collapsing `..` across symlinks or following the final target.
-Legacy links to this checkout's `.agents` or `.agents/skills` migrate to
-individual entries on install.
-
-Installation and cleanup use the same list of managed links. Both skip
-destinations beneath external directory links.
-
-Karabiner edits its configuration in place, so the installer copies it only
-when missing. It closes a temporary file in the destination directory before
-publishing it with a hard link. Interrupted writes leave the destination free
-for a retry, and a concurrent creator keeps its file. The filesystem must
-support hard links. Cleanup leaves the copy alone. Changes apply per path, so a
-conflict can leave a partial installation. Preview changes with `--dry-run`
-and rerun after resolving conflicts.
 
 ## Run a review without adopting the target project's environment
 

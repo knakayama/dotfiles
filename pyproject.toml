@@ -32,5 +32,5 @@ unsound-return = "error"
 error-on-warning = true
 
 [tool.pytest.ini_options]
-testpaths = ["tests", ".agents/skills/*/tests"]
+testpaths = [".agents/skills/*/tests"]
 addopts = ["--strict-config", "--strict-markers", "--import-mode=importlib"]

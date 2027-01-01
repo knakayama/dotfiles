@@ -1,0 +1,45 @@
+[settings]
+task.run_auto_install = false
+
+[dotfiles]
+"~/.agents/skills/agent-config-guidelines" = { source = ".agents/skills/agent-config-guidelines" }
+"~/.agents/skills/architecture-review" = { source = ".agents/skills/architecture-review" }
+"~/.agents/skills/core-message-writing" = { source = ".agents/skills/core-message-writing" }
+"~/.agents/skills/creating-conventional-git-commits" = { source = ".agents/skills/creating-conventional-git-commits" }
+"~/.agents/skills/git-commits" = { source = ".agents/skills/git-commits" }
+"~/.agents/skills/git-worktree" = { source = ".agents/skills/git-worktree" }
+"~/.config/direnv" = { source = ".config/direnv" }
+"~/.config/ghostty" = { source = ".config/ghostty" }
+"~/.config/herdr" = { source = ".config/herdr" }
+"~/.config/mise/config.toml" = { source = ".config/mise/config.toml" }
+"~/.config/nvim" = { source = ".config/nvim" }
+"~/.config/pgcli" = { source = ".config/pgcli" }
+"~/.git-templates" = { source = ".git-templates" }
+"~/.gitconfig" = { source = ".gitconfig" }
+"~/.ideavimrc" = { source = ".ideavimrc" }
+"~/.my.cnf" = { source = ".my.cnf" }
+"~/.myclirc" = { source = ".myclirc" }
+"~/.psqlrc" = { source = ".psqlrc" }
+"~/.tmux.conf" = { source = ".tmux.conf" }
+"~/.zsh" = { source = ".zsh" }
+"~/.zsh_alias" = { source = ".zsh_alias" }
+"~/.zshrc" = { source = ".zshrc" }
+"~/.config/karabiner/karabiner.json" = { source = ".config/karabiner/karabiner.json", mode = "copy", create_if_missing = true }
+
+[tasks.submodule]
+run = "git submodule update --init --recursive"
+
+[tasks.lint]
+run = ["uv run --locked ruff check .", "uv run --locked ruff format --check ."]
+
+[tasks.format]
+run = "uv run --locked ruff format ."
+
+[tasks.typecheck]
+run = "uv run --locked ty check"
+
+[tasks.test]
+run = "uv run --locked pytest"
+
+[tasks.check]
+depends = ["lint", "typecheck", "test"]
