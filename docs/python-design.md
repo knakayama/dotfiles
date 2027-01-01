@@ -10,6 +10,12 @@ Moving [the installer](../install.py) from Go to Python removes the Go
 compiler requirement. Both the installer and the skill use the standard
 library. Git handles submodule updates.
 
+[mise](../.config/mise/config.toml) selects the uv version both in the
+checkout and after installation. Run `mise install uv` to install only uv.
+[CI](../.github/workflows/ci.yaml) uses `jdx/mise-action` with
+`install_args: uv` to read the same pin. Updating uv requires one edit to
+the mise configuration. Node and Go remain optional for Python checks.
+
 The root [project](../pyproject.toml) requires Python 3.15 or later.
 [.python-version](../.python-version) selects 3.15.3 for development.
 There is no package to build. `uv sync --locked` installs the development
@@ -44,10 +50,8 @@ without collapsing `..` across symlinks or following the final target.
 Legacy links to this checkout's `.agents` or `.agents/skills` migrate to
 individual entries on install.
 
-An external parent link blocks an active destination. Cleanup separately
-looks for stale links to missing files, retired IPython paths and removed
-skills. It skips candidates under external links. For example, a symlinked
-`~/.aws` does not block cleanup when the checkout has no AWS alias.
+Installation and cleanup use the same list of managed links. Both skip
+destinations beneath external directory links.
 
 Karabiner edits its configuration in place, so the installer copies it only
 when missing. It closes a temporary file in the destination directory before

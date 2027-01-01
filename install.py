@@ -21,32 +21,24 @@ DOTFILES = (
     ".zsh_alias",
     ".zshrc",
     ".aws/cli/alias",
+    ".config/mise/config.toml",
 )
-CONFIGS = ("direnv", "ghostty", "herdr", "nvim", "pgcli", "rtx")
+CONFIGS = ("direnv", "ghostty", "herdr", "nvim", "pgcli")
 SKILLS = Path(".agents/skills")
 KARABINER = Path(".config/karabiner/karabiner.json")
 LEGACY = {Path(".agents"), SKILLS}
-RETIRED = (Path(".ipython"), Path(".ipython/profile_default/ipython_config.py"))
-
-
-def declared_links() -> set[Path]:
-    return {Path(name) for name in DOTFILES} | {Path(".config") / name for name in CONFIGS}
 
 
 def active_links(root: Path) -> set[Path]:
-    paths = {p for p in declared_links() if (root / p).exists()}
-    paths.update(
-        Path(".agents") / p.name
-        for p in (root / ".agents").glob("*")
-        if p.name != "skills" and p.exists()
-    )
+    paths = {Path(name) for name in DOTFILES}
+    paths.update(Path(".config") / name for name in CONFIGS)
+    paths.update(p.relative_to(root) for p in (root / ".agents").glob("*") if p.name != "skills")
     paths.update(SKILLS / p.parent.name for p in (root / SKILLS).glob("*/SKILL.md") if p.is_file())
-    return paths
+    return {p for p in paths if (root / p).exists()}
 
 
 def points_to(link: Path, root: Path, rel: Path) -> bool:
-    # Resolve only the checkout prefix. The managed suffix may be dangling,
-    # and following its final link could claim an unrelated user's link.
+    # Resolve checkout aliases without following the final link.
     if not link.is_symlink():
         return False
     target = link.parent / link.readlink()
@@ -79,7 +71,7 @@ def inspect_parent_directories(
     virtual: set[Path] = set()
     failed = False
     parents = {p for path in paths for p in path.parents if p != Path()}
-    for rel in sorted(parents | LEGACY):
+    for rel in sorted(parents):
         if any(p in blocked or p in virtual for p in rel.parents):
             continue
         dest = home / rel
@@ -101,32 +93,6 @@ def inspect_parent_directories(
             blocked.add(rel)
             failed = True
     return blocked, virtual, failed
-
-
-def collect_cleanup_targets(root: Path, home: Path, active: set[Path]) -> set[Path]:
-    """Consider stale links only under real home directories, from the top down."""
-
-    def accessible(directory: Path) -> bool:
-        current = home
-        for part in directory.parts:
-            current /= part
-            if current.is_symlink() or not current.is_dir():
-                return False
-        return True
-
-    candidates = declared_links() | set(RETIRED)
-    for directory in LEGACY:
-        if accessible(directory):
-            candidates.update(
-                entry.relative_to(home)
-                for entry in (home / directory).iterdir()
-                if entry.is_symlink()
-            )
-    return {
-        rel
-        for rel in candidates - active - LEGACY
-        if accessible(rel.parent) and points_to(home / rel, root, rel)
-    }
 
 
 def manage_link(
@@ -176,8 +142,6 @@ def manage(root: Path, home: Path, action: str, *, dry_run: bool = False) -> int
     blocked, virtual, failed = inspect_parent_directories(
         root, home, paths, action, dry_run=dry_run
     )
-    if action == "clean":
-        paths.update(collect_cleanup_targets(root, home, paths))
     for rel in sorted(paths):
         if any(p in blocked for p in rel.parents):
             continue

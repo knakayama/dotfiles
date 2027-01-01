@@ -173,57 +173,6 @@ def test_karabiner_never_overwrites(repo: Path, home: Path) -> None:
     assert not (home / "absent").exists()
 
 
-@pytest.mark.parametrize(
-    "rel", [Path(".ipython"), Path(".ipython/profile_default/ipython_config.py")]
-)
-def test_retired_ipython_links(repo: Path, home: Path, rel: Path) -> None:
-    link = home / rel
-    link.parent.mkdir(parents=True, exist_ok=True)
-    link.symlink_to(repo / rel)
-    run(repo, "link")
-    assert link.is_symlink()
-    assert str(link) in run(repo, "clean", "--dry-run")
-    assert link.is_symlink()
-    run(repo, "clean")
-    assert not link.is_symlink()
-    run(repo, "link")
-    assert not link.is_symlink()
-
-
-@pytest.mark.parametrize("parent", [".ipython", ".ipython/profile_default"])
-def test_retired_foreign_parent(repo: Path, home: Path, parent: str) -> None:
-    foreign = repo.parent / "foreign"
-    foreign.mkdir()
-    link = home / parent
-    link.parent.mkdir(parents=True, exist_ok=True)
-    link.symlink_to(foreign)
-    rel = Path(".ipython/profile_default/ipython_config.py")
-    target = home / rel
-    target.parent.mkdir(exist_ok=True)
-    target.symlink_to(repo / rel)
-    run(repo, "clean")
-    assert link.is_symlink()
-    assert target.is_symlink()
-
-
-def test_unmanaged_home_directory(repo: Path, home: Path) -> None:
-    profile = home / ".ipython"
-    profile.mkdir()
-    history = profile / "history.sqlite"
-    history.write_text("personal")
-    for action in ("link", "status", "clean"):
-        assert str(profile) not in run(repo, action)
-        assert list(profile.iterdir()) == [history]
-        assert history.read_text() == "personal"
-
-
-def test_stale_skill_cleanup(repo: Path, home: Path) -> None:
-    run(repo, "link")
-    (repo / SKILLS / "demo").rename(repo / SKILLS / "renamed")
-    run(repo, "clean")
-    assert not (home / SKILLS / "demo").is_symlink()
-
-
 def test_submodule(repo: Path, home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     git = home / "git"
     git.write_text('#!/bin/sh\npwd\necho "$@"\nexit 7\n')
@@ -263,17 +212,6 @@ def test_checkout_alias(repo: Path, home: Path, rel: Path) -> None:
     run(repo, "clean")
     assert not link.is_symlink()
     assert alias.is_symlink()
-
-
-@pytest.mark.parametrize("rel", [Path(".zshrc"), Path(".config/direnv")])
-def test_clean_removed_source(repo: Path, home: Path, rel: Path) -> None:
-    run(repo, "link")
-    (repo / rel).rename(repo / "removed")
-    link = home / rel
-    assert f"dry-run unlink: {link}" in run(repo, "clean", "--dry-run")
-    assert link.is_symlink()
-    run(repo, "clean")
-    assert not link.is_symlink()
 
 
 def test_karabiner_interrupted_copy(
@@ -330,22 +268,6 @@ def test_clean_skips_foreign_parent_of_absent_source(repo: Path, home: Path, par
     assert not (home / ".zshrc").is_symlink()
 
 
-@pytest.mark.parametrize(
-    "rel", [Path(".ipython"), Path(".ipython/profile_default/ipython_config.py")]
-)
-def test_retired_checkout_alias(repo: Path, home: Path, rel: Path) -> None:
-    alias = home / "alias"
-    alias.symlink_to(repo)
-    link = home / rel
-    link.parent.mkdir(parents=True, exist_ok=True)
-    link.symlink_to(alias / rel)
-    assert f"dry-run unlink: {link}" in run(repo, "clean", "--dry-run")
-    assert link.is_symlink()
-    run(repo, "clean")
-    assert not link.is_symlink()
-    assert alias.is_symlink()
-
-
 def test_active_aws_source_still_reports_foreign_parent(repo: Path, home: Path) -> None:
     source = repo / ".aws/cli/alias"
     source.parent.mkdir(parents=True)
@@ -356,3 +278,27 @@ def test_active_aws_source_still_reports_foreign_parent(repo: Path, home: Path) 
     for action in ("link", "clean"):
         assert f"blocked: {home / '.aws'}" in run(repo, action, code=1)
         assert not list(foreign.iterdir())
+
+
+@pytest.mark.parametrize("existing", [True, False])
+def test_mise_config_link_and_cleanup(repo: Path, home: Path, existing: bool) -> None:
+    rel = Path(".config/mise/config.toml")
+    (repo / rel).parent.mkdir(parents=True)
+    shutil.copy(ROOT / rel, repo / rel)
+    config = home / rel
+    extra = config.parent / "conf.d/personal.toml"
+    extra.parent.mkdir(parents=True)
+    extra.write_text("personal")
+    if existing:
+        config.write_text("existing")
+        assert f"conflict: {config}" in run(repo, "link", code=1)
+    else:
+        run(repo, "link")
+        assert config.readlink() == repo / rel
+    run(repo, "clean")
+    assert not config.is_symlink()
+    if existing:
+        assert config.read_text() == "existing"
+    else:
+        assert not config.exists()
+    assert extra.read_text() == "personal"
