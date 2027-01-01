@@ -20,16 +20,18 @@
 - Severity: [critical/high/medium/low based on impact and likelihood]
 - Confidence: [high/medium/low based on evidence quality and missing facts]
 - Evidence: [file:line or ADR anchor, observed behavior versus inference]
-- Reference: [source ID, chapter and section]
+- Basis: [Direct reference / Applied principle / Engineering judgment / Mandatory policy]
+- Reference: [source ID and section or rule, with the reasoning connecting it to the design.
+  For engineering judgment give assumptions and reasoning without inventing a citation.]
 - Policy requirement: [advisory only, mandatory violation with rule ID, or unresolved conflict with both citations]
 - Risk: [scenario, prerequisites, affected assets and mitigations]
-- Recommendation: [minimal change and verification]
+- Recommendation: [minimal change and verification, separate basis if different]
 - Trade-offs: [alternatives and operational burden]
 - Remediation cost: [effort and dependencies]
 
 ## Positive Findings
 
-[Effective control, supporting evidence and reference]
+[Effective control, design evidence, basis and corresponding citation or reasoning]
 
 ## Unknowns
 

@@ -31,10 +31,11 @@ this workflow. Never sync during a review or send materials to external services
    For local documents select applicable sections by heading. Account for each
    selected policy, including scope and exceptions.
    If a required rule or source cannot be assessed, mark the review incomplete.
-7. Compare observed behavior with specific sections. Cite file and line or design
-   anchors and source ID and section. Distinguish observations, assumptions and
-   unknowns. Check for compensating controls. Weigh threat model, cost, scale and
-   operational burden before recommending the smallest effective change.
+7. Compare observed behavior with applicable guidance. Cite file and line or design
+   anchors for both problems and strengths. Separate facts, assumptions and unknowns.
+   Label each conclusion and recommendation using the evidence types below. Check
+   compensating controls, threat model, cost, scale and operational burden before
+   recommending the smallest effective change.
 8. Separate advisory deviations from demonstrated mandatory violations. Report
    conflicts with both citations. Retain mandatory obligations, escalate unresolved
    conflicts to the owner and never grant exceptions. Make no organization-wide
@@ -43,3 +44,19 @@ this workflow. Never sync during a review or send materials to external services
    [the report template](assets/review-report.md) in the user's requested language.
    Include strengths, gaps and source versions. Omit secrets and private excerpts.
    Return the report in chat unless an approved external destination is requested.
+
+## Evidence types
+
+Use one label per claim. Split a finding into separate claims when the basis changes.
+For example, a mandatory outcome may leave the implementation to engineering judgment.
+Keep evidence type separate from confidence, severity and source authority.
+
+- **Direct reference** — Cite the source ID and section that explicitly supports
+  this claim. Preserve its scope and conditions. Advisory text remains advisory.
+- **Applied principle** — Cite the source ID and section, state the principle and
+  explain how the observed design makes it relevant. Identify the inference.
+- **Engineering judgment** — Explain the reasoning from design evidence, assumptions
+  and trade-offs. Do not attribute a local decision to a source that does not make it.
+- **Mandatory policy** — Cite an explicitly selected mandatory policy ID, rule and
+  applicability. Compare the requirement to observed facts before claiming a violation.
+  Missing evidence leaves compliance unresolved.
