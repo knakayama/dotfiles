@@ -10,6 +10,13 @@ Moving [the installer](../install.py) from Go to Python removes the Go
 compiler requirement. Both the installer and the skill use the standard
 library. Git handles submodule updates.
 
+[mise](../.config/mise/conf.d/dotfiles.toml) selects uv. The same file
+works in a fresh checkout and as an installed global configuration.
+Run `mise install uv` to install only uv. CI reads its version from that
+file and uses setup-uv without installing mise, Node or Go. When updating
+uv, update the Linux archive checksum in [CI](../.github/workflows/ci.yaml)
+as well.
+
 The root [project](../pyproject.toml) requires Python 3.15 or later.
 [.python-version](../.python-version) selects 3.15.3 for development.
 There is no package to build. `uv sync --locked` installs the development
