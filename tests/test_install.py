@@ -174,9 +174,10 @@ def test_karabiner_never_overwrites(repo: Path, home: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    "rel", [Path(".ipython"), Path(".ipython/profile_default/ipython_config.py")]
+    "rel",
+    [Path(".config/rtx"), Path(".ipython"), Path(".ipython/profile_default/ipython_config.py")],
 )
-def test_retired_ipython_links(repo: Path, home: Path, rel: Path) -> None:
+def test_retired_links(repo: Path, home: Path, rel: Path) -> None:
     link = home / rel
     link.parent.mkdir(parents=True, exist_ok=True)
     link.symlink_to(repo / rel)
@@ -331,7 +332,8 @@ def test_clean_skips_foreign_parent_of_absent_source(repo: Path, home: Path, par
 
 
 @pytest.mark.parametrize(
-    "rel", [Path(".ipython"), Path(".ipython/profile_default/ipython_config.py")]
+    "rel",
+    [Path(".config/rtx"), Path(".ipython"), Path(".ipython/profile_default/ipython_config.py")],
 )
 def test_retired_checkout_alias(repo: Path, home: Path, rel: Path) -> None:
     alias = home / "alias"
@@ -356,3 +358,21 @@ def test_active_aws_source_still_reports_foreign_parent(repo: Path, home: Path) 
     for action in ("link", "clean"):
         assert f"blocked: {home / '.aws'}" in run(repo, action, code=1)
         assert not list(foreign.iterdir())
+
+
+def test_mise_config_coexists_with_personal_tools(repo: Path, home: Path) -> None:
+    rel = Path(".config/mise/conf.d/dotfiles.toml")
+    (repo / rel).parent.mkdir(parents=True)
+    shutil.copy(ROOT / rel, repo / rel)
+    personal = home / ".config/mise/config.toml"
+    personal.parent.mkdir(parents=True)
+    personal.write_text("personal")
+    legacy = home / ".config/rtx"
+    legacy.mkdir()
+    (legacy / "config.toml").write_text("personal")
+    run(repo, "link")
+    assert (home / rel).readlink() == repo / rel
+    run(repo, "clean")
+    assert not (home / rel).is_symlink()
+    assert personal.read_text() == "personal"
+    assert (legacy / "config.toml").read_text() == "personal"

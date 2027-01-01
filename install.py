@@ -21,12 +21,17 @@ DOTFILES = (
     ".zsh_alias",
     ".zshrc",
     ".aws/cli/alias",
+    ".config/mise/conf.d/dotfiles.toml",
 )
-CONFIGS = ("direnv", "ghostty", "herdr", "nvim", "pgcli", "rtx")
+CONFIGS = ("direnv", "ghostty", "herdr", "nvim", "pgcli")
 SKILLS = Path(".agents/skills")
 KARABINER = Path(".config/karabiner/karabiner.json")
 LEGACY = {Path(".agents"), SKILLS}
-RETIRED = (Path(".ipython"), Path(".ipython/profile_default/ipython_config.py"))
+RETIRED = (
+    Path(".config/rtx"),
+    Path(".ipython"),
+    Path(".ipython/profile_default/ipython_config.py"),
+)
 
 
 def declared_links() -> set[Path]:
