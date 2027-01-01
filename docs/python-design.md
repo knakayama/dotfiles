@@ -16,13 +16,12 @@ There is no package to build. `uv sync --locked` installs the development
 tools at the versions recorded in [uv.lock](../uv.lock).
 
 Run the [repository checks](../README.md#check-a-change) when changing any
-Python file, including IPython configuration and skill tests.
+Python file, including skill scripts and tests.
 
 - Ruff requires parameter and return annotations. ty rejects missing type
   arguments, unsound returns, possibly unresolved references, dynamic
   function decorator returns and blanket ignores. Warnings fail the check.
-  Scope exceptions to the specific diagnostic and line, as with IPython's
-  injected `get_config` name.
+  Scope exceptions to the specific diagnostic and line.
 - pytest discovers both `tests/` and `.agents/skills/*/tests/`. Temporary
   homes, a fake Git command and fictional downloads let the tests exercise
   installation and updates without touching a user's files or live services.
@@ -42,9 +41,8 @@ so the reviewer cannot read the scoring rubric through that link.
 The installer compares each link's immediate target with the corresponding
 checkout path. This lets it remove dangling links to deleted skills while
 preserving links owned by other checkouts. It skips foreign parent links
-to avoid writing through them. Legacy links to this checkout's `.agents`,
-`.agents/skills` and `.ipython` migrate to individual entries on install.
-Only the IPython configuration file is linked under `.ipython`.
+to avoid writing through them. Legacy links to this checkout's `.agents` or
+`.agents/skills` migrate to individual entries on install.
 
 Karabiner edits its configuration in place, so the installer copies it only
 when missing. Cleanup leaves the copy alone. Changes apply per path, so a

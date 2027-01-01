@@ -11,7 +11,6 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS = Path(".agents/skills")
-IPYTHON = Path(".ipython/profile_default/ipython_config.py")
 KARABINER = Path(".config/karabiner/karabiner.json")
 
 
@@ -21,7 +20,6 @@ def repo(tmp_path: Path) -> Path:
     root.mkdir()
     shutil.copy(ROOT / "install.py", root)
     for name in (
-        IPYTHON,
         KARABINER,
         Path(".zshrc"),
         Path(".config/direnv/config"),
@@ -58,14 +56,14 @@ def test_link_clean_and_reinstall(repo: Path, home: Path) -> None:
         (repo / ignored).touch()
     for action in ("link", "link", "clean", "link"):
         run(repo, action)
-        for rel in (".zshrc", ".config/direnv", IPYTHON, ".agents/preferences", SKILLS / "demo"):
+        for rel in (".zshrc", ".config/direnv", ".agents/preferences", SKILLS / "demo"):
             target = home / rel
             if action == "clean":
                 assert not target.is_symlink()
             else:
                 assert target.readlink() == repo / rel
         assert not (home / SKILLS / "ignore").exists()
-        assert {p.name for p in home.iterdir()} <= {".agents", ".config", ".ipython", ".zshrc"}
+        assert {p.name for p in home.iterdir()} <= {".agents", ".config", ".zshrc"}
         assert (home / KARABINER).read_text() == "fixture"
         assert not (home / KARABINER).is_symlink()
     assert "linked:" in run(repo, "status")
@@ -133,7 +131,7 @@ def test_preserve_conflicts(repo: Path, home: Path, kind: str) -> None:
         assert path.readlink() == home / "other"
 
 
-@pytest.mark.parametrize("legacy", [Path(".agents"), SKILLS, Path(".ipython")])
+@pytest.mark.parametrize("legacy", [Path(".agents"), SKILLS])
 def test_legacy_directory_link(repo: Path, home: Path, legacy: Path) -> None:
     link = home / legacy
     link.parent.mkdir(exist_ok=True)
@@ -144,11 +142,10 @@ def test_legacy_directory_link(repo: Path, home: Path, legacy: Path) -> None:
     assert link.is_dir()
     assert not link.is_symlink()
     run(repo, "clean")
-    assert (repo / IPYTHON).read_text() == "fixture"
     assert (repo / SKILLS / "demo/SKILL.md").is_file()
 
 
-@pytest.mark.parametrize("parent", [".agents", ".agents/skills", ".config", ".ipython"])
+@pytest.mark.parametrize("parent", [".agents", ".agents/skills", ".config"])
 def test_foreign_parent(repo: Path, home: Path, parent: str) -> None:
     other = repo.parent / "other"
     other.mkdir()
@@ -172,6 +169,50 @@ def test_karabiner_never_overwrites(repo: Path, home: Path) -> None:
     run(repo, "link")
     assert path.is_symlink()
     assert not (home / "absent").exists()
+
+
+@pytest.mark.parametrize(
+    "rel", [Path(".ipython"), Path(".ipython/profile_default/ipython_config.py")]
+)
+def test_retired_ipython_links(repo: Path, home: Path, rel: Path) -> None:
+    link = home / rel
+    link.parent.mkdir(parents=True, exist_ok=True)
+    link.symlink_to(repo / rel)
+    run(repo, "link")
+    assert link.is_symlink()
+    assert str(link) in run(repo, "clean", "--dry-run")
+    assert link.is_symlink()
+    run(repo, "clean")
+    assert not link.is_symlink()
+    run(repo, "link")
+    assert not link.is_symlink()
+
+
+@pytest.mark.parametrize("parent", [".ipython", ".ipython/profile_default"])
+def test_retired_foreign_parent(repo: Path, home: Path, parent: str) -> None:
+    foreign = repo.parent / "foreign"
+    foreign.mkdir()
+    link = home / parent
+    link.parent.mkdir(parents=True, exist_ok=True)
+    link.symlink_to(foreign)
+    rel = Path(".ipython/profile_default/ipython_config.py")
+    target = home / rel
+    target.parent.mkdir(exist_ok=True)
+    target.symlink_to(repo / rel)
+    run(repo, "clean")
+    assert link.is_symlink()
+    assert target.is_symlink()
+
+
+def test_unmanaged_home_directory(repo: Path, home: Path) -> None:
+    profile = home / ".ipython"
+    profile.mkdir()
+    history = profile / "history.sqlite"
+    history.write_text("personal")
+    for action in ("link", "status", "clean"):
+        assert str(profile) not in run(repo, action)
+        assert list(profile.iterdir()) == [history]
+        assert history.read_text() == "personal"
 
 
 def test_stale_skill_cleanup(repo: Path, home: Path) -> None:

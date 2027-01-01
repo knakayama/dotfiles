@@ -18,8 +18,8 @@ uv run install.py link --dry-run
 Check any `migrate`, `blocked` or `conflict` entries before running
 `uv run install.py link`.
 
-- **Migrate** replaces whole-directory links to this checkout's `.agents`,
-  `.agents/skills` or `.ipython` with individual links.
+- **Migrate** replaces whole-directory links to this checkout's `.agents` or
+  `.agents/skills` with individual links.
 - **Blocked** means a parent path prevents safe access. **Conflict** means
   something else occupies the destination. The installer preserves both and
   may process other paths. Resolve conflicts and rerun the command.
@@ -34,7 +34,8 @@ Run `uv run install.py submodule` to initialize and update Git submodules
 recursively. Git may contact the network.
 
 Preview cleanup with `uv run install.py clean --dry-run`, then run
-`uv run install.py clean`. Cleanup removes links to this checkout.
+`uv run install.py clean`. Cleanup removes links to this checkout,
+including old IPython links. It preserves personal profiles and history.
 The installer copies a missing Karabiner configuration once and leaves it
 in place on cleanup. Dry runs leave managed paths unchanged, though uv may
 populate its cache and project environment.

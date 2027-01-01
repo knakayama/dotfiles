@@ -20,13 +20,13 @@ DOTFILES = (
     ".zsh",
     ".zsh_alias",
     ".zshrc",
-    ".ipython/profile_default/ipython_config.py",
     ".aws/cli/alias",
 )
 CONFIGS = ("direnv", "ghostty", "herdr", "nvim", "pgcli", "rtx")
 SKILLS = Path(".agents/skills")
 KARABINER = Path(".config/karabiner/karabiner.json")
-LEGACY = {Path(".agents"), SKILLS, Path(".ipython")}
+LEGACY = {Path(".agents"), SKILLS}
+RETIRED = (Path(".ipython"), Path(".ipython/profile_default/ipython_config.py"))
 
 
 def links(root: Path) -> list[Path]:
@@ -85,6 +85,14 @@ def manage(root: Path, home: Path, action: str, *, dry_run: bool = False) -> int
             failed = True
 
     if action == "clean":
+        # Earlier installers created absolute links. Never follow a retired parent.
+        for rel in RETIRED:
+            if any((home / parent).is_symlink() for parent in reversed(rel.parents)):
+                continue
+            dest = home / rel
+            if dest.is_symlink() and dest.readlink() == root / rel:
+                paths.append(rel)
+
         # Include removed skills whose manifest no longer exists.
         for directory in (Path(".agents"), SKILLS):
             if directory in blocked or any(p in blocked for p in directory.parents):
