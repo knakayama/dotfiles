@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from http.client import HTTPException
 from pathlib import Path
 from urllib.request import Request, urlopen
+from uuid import uuid4
 
 SORANE_SECTIONS = [0, 0, 0, *range(1, 12), *range(90, 96), 99]
 REGISTRY = Path(__file__).resolve().parents[1] / "references/sources.json"
@@ -46,20 +47,30 @@ def child(root, relative):
 
 
 def read_json(path):
-    return json.loads(path.read_text(encoding="utf-8"))
+    def unique_keys(pairs):
+        obj = dict(pairs)
+        if len(obj) != len(pairs):
+            raise ValueError("duplicate JSON key")
+        return obj
+
+    return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_keys)
 
 
 def digest(raw):
     return hashlib.sha256(raw).hexdigest()
 
 
+def valid_chapters(names):
+    return (isinstance(names, list) and len(set(names)) == len(SORANE_SECTIONS)
+            and all(re.fullmatch(r"[0-9]{2}-[a-z0-9-]+\.md", n) for n in names)
+            and [int(n[:2]) for n in names] == SORANE_SECTIONS)
+
+
 def split_book(raw):
     text = raw.decode("utf-8").replace("\r\n", "\n")
     parts = re.split(r"^---\n\nSource: ([^\n]+)\n\n", text, flags=re.M)
     names = parts[1::2]
-    if ("SORANE-SEC-BOOK" not in parts[0] or len(set(names)) != len(SORANE_SECTIONS)
-            or any(not re.fullmatch(r"[0-9]{2}-[a-z0-9-]+\.md", n) for n in names)
-            or [int(n[:2]) for n in names] != SORANE_SECTIONS
+    if ("SORANE-SEC-BOOK" not in parts[0] or not valid_chapters(names)
             or text.count("\nSource: ") != len(names)):
         raise ValueError("unexpected Sorane document structure")
     chapters = dict(zip(names, parts[2::2]))
@@ -69,25 +80,62 @@ def split_book(raw):
     return chapters, build[1]
 
 
-def snapshot(root, source):
-    current = child(root, "current")
-    key = current.read_text(encoding="ascii").strip()
-    if not re.fullmatch("[0-9a-f]{64}", key):
-        raise ValueError("invalid snapshot ID")
-    folder = child(root, key)
+def file_record(raw):
+    return {"size": len(raw), "sha256": digest(raw)}
+
+
+def verify_snapshot(folder, source, key, expected=None):
     manifest = read_json(child(folder, "manifest.json"))
-    if any(manifest[k] != source[k] for k in ("id", "type", "authority", "url", "domains")):
+    if not isinstance(manifest, dict) or any(manifest.get(k) != v for k, v in source.items()):
         raise ValueError("snapshot source mismatch")
-    if (manifest["sha256"] != key or not child(folder, "index.md").is_file()
-            or not manifest["revision"] or not manifest["fetched_at"]
-            or len(set(manifest["chapters"])) != len(SORANE_SECTIONS)):
+    names = manifest["chapters"]
+    if (manifest["sha256"] != key or not manifest["revision"] or not manifest["fetched_at"]
+            or not valid_chapters(names)):
         raise ValueError("invalid snapshot")
-    for name in manifest["chapters"]:
-        if not re.fullmatch(r"[0-9]{2}-[a-z0-9-]+\.md", name):
-            raise ValueError("invalid chapter filename")
-        if not child(folder, "chapters/" + name).is_file():
-            raise ValueError("missing chapter")
-    return {**manifest, "path": str(folder / "index.md")}
+    datetime.fromisoformat(manifest["fetched_at"])
+    if expected and manifest != dict(expected, fetched_at=manifest["fetched_at"]):
+        raise ValueError("snapshot differs from download")
+    if "files" not in manifest:
+        raise ValueError("legacy snapshot, run sync sorane")
+    for relative in ["index.md", *("chapters/" + name for name in names)]:
+        path = child(folder, relative)
+        record = manifest["files"][relative]
+        if (not path.is_file() or not record["size"] or path.stat().st_size != record["size"]
+                or file_record(path.read_bytes()) != record):
+            raise ValueError(f"damaged {relative}, run sync sorane")
+    return dict(source, path=str(folder / "index.md"), chapters=names, sha256=key,
+                revision=manifest["revision"], fetched_at=manifest["fetched_at"])
+
+
+def current_folder(root):
+    name = child(root, "current").read_text(encoding="ascii").strip()
+    if not re.fullmatch("[0-9a-f]{64}(-[0-9a-f]{32})?", name):
+        raise ValueError("invalid snapshot ID")
+    return child(root, name)
+
+
+def snapshot(root, source):
+    folder = current_folder(root)
+    return verify_snapshot(folder, source, folder.name[:64])
+
+
+def prepare_snapshot(root, stage, source, manifest):
+    key = manifest["sha256"]
+    target = child(root, key)
+    try:
+        active = current_folder(root)
+        if active.name[:64] == key:
+            target = active
+    except (FileNotFoundError, ValueError):
+        pass  # First sync or an invalid pointer. Never write through the pointer.
+    if target.exists():
+        try:
+            return target, verify_snapshot(target, source, key, manifest)
+        except (OSError, ValueError, KeyError, TypeError):
+            # Preserve the old directory, including any readers still using it.
+            target = child(root, f"{key}-{uuid4().hex}")
+    stage.rename(target)
+    return target, verify_snapshot(target, source, key, manifest)
 
 
 def sync(source):
@@ -98,46 +146,45 @@ def sync(source):
         if response.read(1) or len(raw) != int(response.headers.get("Content-Length", len(raw))):
             raise ValueError("oversized or truncated response")
     chapters, revision = split_book(raw)
-    key = digest(raw)
-    target = child(root, key)
     current = child(root, "current")
     root.mkdir(parents=True, exist_ok=True)
-    # Publish only after the complete immutable snapshot is in place.
     with tempfile.TemporaryDirectory(dir=root) as tmp:
         stage = Path(tmp) / "book"
         (stage / "chapters").mkdir(parents=True)
         index = []
+        files = {}
         for name, body in chapters.items():
-            (stage / "chapters" / name).write_text(body, encoding="utf-8")
-            heading = re.search(r"^# (.+)$", body, re.M)
-            index.append(f"- [{heading[1] if heading else name}](chapters/{name})\n")
-        manifest = dict(source, revision=revision, sha256=key, chapters=list(chapters),
-                        fetched_at=datetime.now(timezone.utc).isoformat())
+            relative = "chapters/" + name
+            data = body.encode("utf-8")
+            (stage / relative).write_bytes(data)
+            files[relative] = file_record(data)
+            # Keep Markdown syntax out of labels, including links and raw HTML.
+            heading = re.search(r"^# ([A-Za-z0-9 ,.&:()'-]+)$", body, re.M)
+            index.append(f"- [{heading[1] if heading else name}]({relative})\n")
+        data = "".join(index).encode("utf-8")
+        (stage / "index.md").write_bytes(data)
+        files["index.md"] = file_record(data)
+        manifest = dict(source, revision=revision, sha256=digest(raw), chapters=list(chapters),
+                        files=files, fetched_at=datetime.now(timezone.utc).isoformat())
         (stage / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-        (stage / "index.md").write_text("".join(index), encoding="utf-8")
-        if not target.exists():
-            stage.rename(target)
-        else:
-            for file in stage.rglob("*"):
-                if file.is_file() and file.name != "manifest.json":
-                    if child(target, file.relative_to(stage)).read_bytes() != file.read_bytes():
-                        raise ValueError("damaged existing snapshot")
-            previous = read_json(child(target, "manifest.json"))
-            if previous != dict(manifest, fetched_at=previous["fetched_at"]):
-                raise ValueError("inconsistent existing manifest")
+        target, result = prepare_snapshot(root, stage, source, manifest)
         pointer = Path(tmp) / "current"
-        pointer.write_text(key + "\n", encoding="ascii")
+        pointer.write_text(target.name + "\n", encoding="ascii")
         pointer.replace(current)
-    return snapshot(root, source)
+    return result
 
 
-def validate_local(item):
+def local_metadata(item):
     key = item["id"]
     if (item["method"] != "local" or item["location"] != f"local/{key}.md"
             or item["classification"] != "private"
             or not isinstance(item["domains"], list) or not item["domains"]
-            or not item["name"] or not item["version"]):
+            or not all(isinstance(value, str) and value.strip()
+                       for value in [item["name"], item["version"], *item["domains"]])):
         raise ValueError(f"invalid local source: {key}")
+    fields = ("id", "name", "type", "authority", "domains", "classification",
+              "version", "method", "location")
+    return {field: item[field] for field in fields}
 
 
 def selection(profile, public):
@@ -153,29 +200,34 @@ def selection(profile, public):
     required = settings.get("require_policy_sources", False)
     if not isinstance(required, bool) or (required and not settings["policy_sources"]):
         raise ValueError("profile requires policy sources")
-    local = child(config, "sources.local.json")
-    if local.exists():
-        entries = read_json(local)
-        if not isinstance(entries, list):
-            raise ValueError("local registry must be an array")
-        for item in entries:
-            key = identifier(item["id"])
-            if key in sources:
-                raise ValueError(f"duplicate source ID: {key}")
-            sources[key] = item
-    selected = {}
+    requested = {}
     for kind, authority in [("knowledge", "advisory"), ("policy", "mandatory")]:
         ids = settings[kind + "_sources"]
         if not isinstance(ids, list):
             raise ValueError("profile selections must be arrays")
         for key in ids:
-            item = sources.get(identifier(key))
-            if item is not None:
-                if (item["type"], item["authority"]) != (kind, authority):
-                    raise ValueError(f"wrong source type or authority: {key}")
-                if item not in public:
-                    validate_local(item)
-            selected[key] = item
+            if identifier(key) in requested:
+                raise ValueError("duplicate profile selection")
+            requested[key] = (kind, authority)
+    if requested.keys() - sources.keys():
+        local = child(config, "sources.local.json")
+        entries = read_json(local) if local.exists() else []
+        if not isinstance(entries, list):
+            raise ValueError("local registry must be an array")
+        for entry in entries:
+            key = identifier(entry["id"])
+            if key in sources:
+                raise ValueError("duplicate source ID")
+            sources[key] = entry
+    selected = {}
+    for key, expected in requested.items():
+        item = sources.get(key)
+        if item is not None:
+            if (item["type"], item["authority"]) != expected:
+                raise ValueError(f"wrong source type or authority: {key}")
+            if item not in public:
+                item = local_metadata(item)
+        selected[key] = item
     if not selected:
         raise ValueError("empty profile")
     return selected.items()

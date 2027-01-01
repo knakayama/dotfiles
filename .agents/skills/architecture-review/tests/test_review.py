@@ -83,6 +83,113 @@ class ReviewTest(unittest.TestCase):
         self.assertEqual(json.loads(self.cli("status"))["revision"], "next")
         self.assertTrue(chapter.exists())
 
+    def test_invalid_reused_snapshot_never_becomes_current(self):
+        self.payload = fixture()
+        first = json.loads(self.cli("sync", "sorane"))
+        self.payload = fixture().replace(b"fictional", b"other")
+        second = json.loads(self.cli("sync", "sorane"))
+        manifest = Path(first["path"]).with_name("manifest.json")
+        manifest.write_text(json.dumps(dict(json.loads(manifest.read_text()), fetched_at="")))
+        self.payload = fixture()
+        with patch.object(Path, "rename", side_effect=OSError("repair failed")):
+            with self.assertRaises(OSError):
+                self.cli("sync", "sorane")
+        self.assertEqual(json.loads(self.cli("status")), second)
+        result = json.loads(self.cli("sync", "sorane"))
+        self.assertTrue(result["fetched_at"])
+        self.assertEqual(json.loads(self.cli("status")), result)
+
+    def test_failed_candidate_validation_preserves_pointer(self):
+        self.payload = fixture()
+        first = json.loads(self.cli("sync", "sorane"))
+        self.payload = fixture().replace(b"fictional", b"new")
+        rename = Path.rename
+
+        def damage_candidate(stage, target):
+            rename(stage, target)
+            (target / "index.md").write_bytes(b"")
+
+        with patch.object(Path, "rename", damage_candidate):
+            with self.assertRaisesRegex(ValueError, "damaged"):
+                self.cli("sync", "sorane")
+        self.assertEqual(json.loads(self.cli("status")), first)
+
+    def test_legacy_snapshot_requires_explicit_sync(self):
+        self.payload = fixture()
+        first = json.loads(self.cli("sync", "sorane"))
+        manifest = Path(first["path"]).with_name("manifest.json")
+        old = json.loads(manifest.read_text())
+        del old["files"]
+        manifest.write_text(json.dumps(old))
+        self.payload = None
+        self.cli("status", code=1)
+        self.payload = fixture()
+        repaired = json.loads(self.cli("sync", "sorane"))
+        self.assertEqual(first["sha256"], repaired["sha256"])
+        self.assertNotEqual(first["path"], repaired["path"])
+        self.assertEqual(json.loads(manifest.read_text()), old)
+        self.assertEqual(repaired, json.loads(self.cli("status")))
+
+    def test_index_only_links_to_validated_chapters(self):
+        self.payload = fixture().replace(
+            b"Sample 5\n", b"Title](../../../local/rule.md) ![x](https://example.invalid/) [y\n")
+        index = Path(json.loads(self.cli("sync", "sorane"))["path"]).read_text()
+        self.assertNotIn("../", index)
+        self.assertNotIn("https:", index)
+        self.assertEqual(index.count("]("), 21)
+        self.assertIn("](chapters/03-sample-5.md)", index)
+
+    def test_reject_duplicate_policy_keys(self):
+        (self.config / "profiles").mkdir(parents=True)
+        (self.config / "profiles/work.json").write_text(
+            '{"name":"work","knowledge_sources":[],"require_policy_sources":true,'
+            '"policy_sources":["missing","rule"],"policy_sources":["rule"]}')
+        with self.assertRaisesRegex(ValueError, "duplicate"):
+            self.cli("status", "--profile", "work", code=1)
+
+    def test_public_profile_ignores_unrelated_registry_errors(self):
+        (self.config / "profiles").mkdir(parents=True)
+        (self.config / "profiles/personal.json").write_text(json.dumps(dict(
+            name="personal", knowledge_sources=["sorane"], policy_sources=[])))
+        registry = self.config / "sources.local.json"
+        for content in ['[{"id":"private-id"},{"id":"private-id"}]', "invalid"]:
+            registry.write_text(content)
+            self.assertEqual(self.cli("list", "--profile", "personal"), self.cli("list"))
+
+    def test_detect_and_repair_corrupt_cache(self):
+        self.payload = fixture()
+        result = json.loads(self.cli("sync", "sorane"))
+        for name, content in [("chapters/03-sample-5.md", b""),
+                              ("chapters/03-sample-5.md", b"# Sample 6\n\n"),
+                              ("index.md", b"modified")]:
+            path = Path(result["path"]).parent / name
+            original = path.read_bytes()
+            path.write_bytes(content)
+            self.cli("status", code=1)
+            result = json.loads(self.cli("sync", "sorane"))
+            self.assertEqual((Path(result["path"]).parent / name).read_bytes(), original)
+            self.assertEqual(result, json.loads(self.cli("status")))
+            self.assertEqual(result, json.loads(self.cli("sync", "sorane")))
+
+    def test_local_output_uses_only_allowed_fields(self):
+        (self.config / "profiles").mkdir(parents=True)
+        (self.config / "profiles/work.json").write_text(json.dumps(dict(
+            name="work", knowledge_sources=[], policy_sources=["rule"])))
+        rule = dict(id="rule", name="Example", type="policy", classification="private",
+                    authority="mandatory", domains=["security"], version="1",
+                    method="local", location="local/rule.md", note="private-note")
+        registry = self.config / "sources.local.json"
+        registry.write_text(json.dumps([rule]))
+        (self.data / "local").mkdir(parents=True)
+        (self.data / "local/rule.md").write_text("Example")
+        for command in ["list", "status"]:
+            output = self.cli(command, "--profile", "work")
+            self.assertNotIn("private-note", output)
+            self.assertEqual(json.loads(output)["authority"], "mandatory")
+        registry.write_text(json.dumps([rule, {"id":"unused"}, {"id":"unused"}]))
+        with self.assertRaisesRegex(ValueError, "^duplicate source ID$"):
+            self.cli("list", "--profile", "work")
+
     def test_defaults(self):
         os.environ["XDG_DATA_HOME"] = ""
         del os.environ["XDG_CONFIG_HOME"]

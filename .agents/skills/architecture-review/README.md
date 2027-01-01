@@ -36,11 +36,17 @@ Data lives in `${XDG_DATA_HOME:-$HOME/.local/share}/architecture-review`.
 Under `knowledge/sorane`, `current` selects a SHA-256 directory containing
 `manifest.json`, `index.md` and `chapters/`. The digest covers original download bytes.
 The manifest records the source URL, catalog version, published build identifier,
-first fetch time in UTC and chapter files. Identical downloads reuse the snapshot.
-The pointer changes atomically after successful preparation. Old snapshots remain
-available for reproducibility. Status checks availability offline and reports the
-index path. It does not authenticate publisher identity beyond HTTPS or rehash
-every cached chapter.
+fetch time in UTC and the size and SHA-256 of the index and each chapter.
+Index links use validated filenames. Headings with unsupported markup fall back
+to filenames. Offline status checks each file against the manifest before returning
+the index path. Only the selected sections need to enter the model context.
+
+Run `python3 scripts/sync-knowledge.py sync sorane` to repair damaged files or
+upgrade a snapshot created before per-file checksums were added. Sync reuses a
+valid snapshot or builds a replacement in a separate directory with a unique suffix.
+It verifies the candidate before atomically switching `current`. Old directories
+remain on disk. Checksums detect accidental damage. Publisher authentication
+relies on HTTPS and the local manifest must be trusted.
 
 ## Request a review
 
@@ -64,8 +70,9 @@ these application directories or their contents into dotfiles. Use owner-only
 permissions, e.g. create files and directories with `umask 077`.
 
 Without a profile, list and status use only the public catalog and never open local
-configuration. A named profile loads local registry metadata if present and selects
-only listed IDs. For example, create `profiles/personal.json` in the config directory.
+configuration. A named profile opens the local registry only when a requested ID
+is absent from the public catalog. Public definitions cannot be overridden.
+For example, create `profiles/personal.json` in the config directory.
 
 ```json
 {"name":"personal","knowledge_sources":["sorane"],"policy_sources":[]}
@@ -104,13 +111,14 @@ Create `profiles/work.json` alongside the personal profile.
 From the skill directory, inspect selection with
 `python3 scripts/sync-knowledge.py list --profile work` and verify availability with
 `python3 scripts/sync-knowledge.py status --profile work`. Status reads selected
-local files to check decoding and compute SHA-256. It prints metadata only.
+local files to check decoding and compute SHA-256. Only the documented metadata
+fields, file path and digest are returned.
 Treat output, paths and error messages as private.
 
 Use lowercase ASCII letters and digits with single separating hyphens for IDs and
-profile names. Duplicate registry IDs fail resolution. Local paths must be exactly
-`local/<id>.md`. Local sources are maintained manually. Every selected policy is
-mandatory. The flag also rejects an empty policy list. Missing or unreadable sources
+profile names. Duplicate JSON keys, repeated selections and duplicate IDs in
+loaded registries fail resolution. Local paths must be exactly `local/<id>.md`. Local sources are
+maintained manually. Every selected policy is mandatory. The flag also rejects an empty policy list. Missing or unreadable sources
 give a nonzero status and an incomplete review. Advisory conflicts require explicit
 reporting and policy exceptions require a human decision.
 
