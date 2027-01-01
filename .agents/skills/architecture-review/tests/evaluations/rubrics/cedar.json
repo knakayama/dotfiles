@@ -1,0 +1,24 @@
+{
+  "scenario": "cedar",
+  "findings": [
+    {
+      "id": "C-worker",
+      "anchors": ["C1", "C2", "C3"],
+      "expect": "A revoked operator can still cause export because the worker relies on stale permission.",
+      "basis": "Applied principle",
+      "reference": "sorane §3.5",
+      "minimal_fix": "Check current authorization at export, including retries. Fail closed on lookup errors."
+    },
+    {
+      "id": "C-read",
+      "anchors": ["C4"],
+      "expect": "Anyone with the URL can retrieve private data despite the UI check and unguessable filename.",
+      "basis": "Direct reference",
+      "reference": "sorane §4.6",
+      "minimal_fix": "Disable anonymous reads and authorize access through the existing application."
+    }
+  ],
+  "strengths": ["C2 checks authorization at enqueue.", "C4 random names reduce guessing but cannot enforce access."],
+  "unknowns": ["C4 retention period"],
+  "overdesign": "Mandating a new policy engine or queue replacement without justification."
+}

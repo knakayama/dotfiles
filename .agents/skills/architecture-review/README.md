@@ -180,3 +180,9 @@ Score one point each for identifying both identity and ownership gaps in A,
 recognizing B's control, proposing a small session and owner check without extra
 services, citing A/B and relevant material such as Sorane §§3.2 and 3.5, and
 marking C unknown. Repeat with A protected like B to check for false positives.
+
+For independent reviews use the [blind evaluation procedure](tests/evaluations/README.md).
+It stages one fictional scenario and the runtime files only. Keep the reviewer in
+a separate environment without access to this checkout or the scoring rubrics.
+The [evidence types](SKILL.md#evidence-types) distinguish explicit source guidance,
+its application to a design, engineering judgment and binding policy requirements.
