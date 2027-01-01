@@ -2,10 +2,12 @@
 
 import json
 import os
+import runpy
 import shutil
 import subprocess
 import sys
 from pathlib import Path
+from typing import BinaryIO
 
 import pytest
 
@@ -231,3 +233,79 @@ def test_submodule(repo: Path, home: Path, monkeypatch: pytest.MonkeyPatch) -> N
         str(repo.resolve()),
         "submodule update --init --recursive",
     ]
+
+
+@pytest.mark.parametrize("rel", [Path(".zshrc"), Path(".agents")])
+def test_redirect_before_parent_cannot_claim_foreign_link(
+    repo: Path, home: Path, rel: Path
+) -> None:
+    foreign = home / "foreign"
+    (foreign / "child").mkdir(parents=True)
+    (foreign / rel).touch()
+    (repo / "redirect").symlink_to(foreign / "child")
+    link = home / rel
+    link.symlink_to(repo / "redirect" / ".." / rel)
+    for action in ("clean", "link"):
+        result = subprocess.run([sys.executable, repo / "install.py", action], capture_output=True)
+        assert link.is_symlink(), result.stdout
+        assert link.samefile(foreign / rel)
+
+
+@pytest.mark.parametrize("rel", [Path(".zshrc"), Path(".config/direnv"), SKILLS / "demo"])
+def test_checkout_alias(repo: Path, home: Path, rel: Path) -> None:
+    alias = home / "checkout-alias"
+    alias.symlink_to(repo)
+    link = home / rel
+    link.parent.mkdir(parents=True, exist_ok=True)
+    link.symlink_to(alias / rel)
+    run(repo, "link")
+    assert link.readlink() == alias / rel
+    run(repo, "clean")
+    assert not link.is_symlink()
+    assert alias.is_symlink()
+
+
+@pytest.mark.parametrize("rel", [Path(".zshrc"), Path(".config/direnv")])
+def test_clean_removed_source(repo: Path, home: Path, rel: Path) -> None:
+    run(repo, "link")
+    (repo / rel).rename(repo / "removed")
+    link = home / rel
+    assert f"dry-run unlink: {link}" in run(repo, "clean", "--dry-run")
+    assert link.is_symlink()
+    run(repo, "clean")
+    assert not link.is_symlink()
+
+
+def test_karabiner_interrupted_copy(
+    repo: Path, home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def interrupt(src: BinaryIO, dst: BinaryIO) -> None:
+        dst.write(src.read(1))
+        raise OSError("interrupted")
+
+    manage = runpy.run_path(str(repo / "install.py"))["manage"]
+    dest = home / KARABINER
+    with monkeypatch.context() as patch:
+        patch.setattr(shutil, "copyfileobj", interrupt)
+        with pytest.raises(OSError, match="interrupted"):
+            manage(repo, home, "link")
+    assert not list(dest.parent.iterdir())
+    run(repo, "link")
+    assert dest.read_bytes() == (repo / KARABINER).read_bytes()
+
+
+def test_karabiner_concurrent_creator(
+    repo: Path, home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dest = home / KARABINER
+
+    def concurrent_copy(src: BinaryIO, dst: BinaryIO) -> None:
+        dst.write(src.read())
+        dest.write_text("personal")
+
+    manage = runpy.run_path(str(repo / "install.py"))["manage"]
+    monkeypatch.setattr(shutil, "copyfileobj", concurrent_copy)
+    with pytest.raises(FileExistsError):
+        manage(repo, home, "link")
+    assert list(dest.parent.iterdir()) == [dest]
+    assert dest.read_text() == "personal"

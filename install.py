@@ -1,10 +1,10 @@
 """Manage links from the home directory to this checkout."""
 
 import argparse
-import os
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -29,19 +29,38 @@ LEGACY = {Path(".agents"), SKILLS}
 RETIRED = (Path(".ipython"), Path(".ipython/profile_default/ipython_config.py"))
 
 
-def links(root: Path) -> list[Path]:
+def links(root: Path, *, include_missing: bool) -> list[Path]:
     paths = [Path(name) for name in DOTFILES]
     paths.extend(Path(".config") / name for name in CONFIGS)
     paths.extend(
         Path(".agents") / p.name for p in (root / ".agents").glob("*") if p.name != "skills"
     )
     paths.extend(SKILLS / p.parent.name for p in (root / SKILLS).glob("*/SKILL.md") if p.is_file())
-    return sorted(p for p in paths if (root / p).exists())
+    return [p for p in paths if include_missing or (root / p).exists()]
 
 
-def points_to(link: Path, source: Path) -> bool:
-    # Compare the immediate target, including relative and dangling links.
-    return link.is_symlink() and Path(os.path.normpath(link.parent / link.readlink())) == source
+def points_to(link: Path, root: Path, rel: Path) -> bool:
+    # Resolve only the checkout prefix. The managed suffix may be dangling,
+    # and following its final link could claim an unrelated user's link.
+    if not link.is_symlink():
+        return False
+    target = link.parent / link.readlink()
+    if target.parts[-len(rel.parts) :] != rel.parts:
+        return False
+    try:
+        return target.parents[len(rel.parts) - 1].resolve(strict=True) == root
+    except OSError:
+        return False
+
+
+def copy_once(source: Path, dest: Path) -> None:
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=dest.parent, delete_on_close=False) as stage:
+        with source.open("rb") as src:
+            shutil.copyfileobj(src, stage)
+        stage.close()
+        # Publish without replacing a file created during the copy.
+        dest.hardlink_to(stage.name)
 
 
 def manage(root: Path, home: Path, action: str, *, dry_run: bool = False) -> int:
@@ -49,7 +68,7 @@ def manage(root: Path, home: Path, action: str, *, dry_run: bool = False) -> int
     root, home = root.resolve(), home.resolve(strict=True)
     if root == home:
         raise ValueError("checkout and home must be distinct")
-    paths = links(root)
+    paths = links(root, include_missing=action == "clean")
     blocked = set()
     virtual = set()
     failed = False
@@ -67,7 +86,7 @@ def manage(root: Path, home: Path, action: str, *, dry_run: bool = False) -> int
         dest = home / rel
         if any(parent in virtual for parent in rel.parents):
             continue
-        if rel in LEGACY and points_to(dest, root / rel):
+        if rel in LEGACY and points_to(dest, root, rel):
             if action == "status":
                 report("legacy", dest)
                 blocked.add(rel)
@@ -99,7 +118,7 @@ def manage(root: Path, home: Path, action: str, *, dry_run: bool = False) -> int
                 continue
             for entry in (home / directory).glob("*"):
                 rel = entry.relative_to(home)
-                if rel != SKILLS and points_to(entry, root / rel):
+                if rel != SKILLS and points_to(entry, root, rel):
                     paths.append(rel)
 
     for rel in sorted(set(paths) | {KARABINER}):
@@ -117,10 +136,8 @@ def manage(root: Path, home: Path, action: str, *, dry_run: bool = False) -> int
             else:
                 report("copy", dest)
                 if not dry_run:
-                    dest.parent.mkdir(parents=True, exist_ok=True)
-                    with source.open("rb") as src, dest.open("xb") as dst:
-                        shutil.copyfileobj(src, dst)
-        elif not hidden and points_to(dest, source):
+                    copy_once(source, dest)
+        elif not hidden and points_to(dest, root, rel):
             if action == "clean":
                 report("unlink", dest)
                 if not dry_run:
