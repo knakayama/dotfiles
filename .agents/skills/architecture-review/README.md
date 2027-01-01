@@ -21,12 +21,18 @@ returns the index path and source revision.
 
 ```sh
 cd "$HOME/.agents/skills/architecture-review"
-uv run --no-config scripts/sync-knowledge.py list
-uv run --no-config scripts/sync-knowledge.py sync sorane
-uv run --offline --no-config scripts/sync-knowledge.py status
+review_sources() {
+  uv run --no-config --no-env-file --no-project --isolated --python '>=3.15' python -I \
+    scripts/sync-knowledge.py "$@"
+}
+review_sources list
+review_sources sync sorane
+uv run --offline --no-config --no-env-file --no-project --isolated --python '>=3.15' python -I scripts/sync-knowledge.py status
 ```
 
-Run commands from the trusted skill directory. uv may download Python during
+Run commands from the trusted skill directory. The helper above lasts for this
+shell session. It starts Python in isolated mode so a project's `PYTHONPATH`
+cannot add imports. Use the offline command for reviews. uv may download Python during
 setup and needs a writable cache. Prepare Python before going offline.
 Repeat `sync sorane` only when you want to update, repair or upgrade a snapshot.
 
@@ -62,7 +68,7 @@ Index links use validated filenames. Chapter titles with unsupported markup fall
 to filenames. Offline status checks each file against the manifest before returning
 the index path. Only the selected sections need to enter the model context.
 
-Run `uv run --no-config scripts/sync-knowledge.py sync sorane` to repair damaged files or
+Run `review_sources sync sorane` to repair damaged files or
 upgrade a snapshot created before section indexes were added. Sync reuses a
 valid snapshot or builds a replacement in a separate directory with a unique suffix.
 It verifies the candidate before atomically switching `current`. Old directories
@@ -129,9 +135,15 @@ Create `profiles/work.json` alongside the personal profile.
 }
 ```
 
-From the skill directory, inspect selection with
-`uv run --offline --no-config scripts/sync-knowledge.py list --profile work` and verify availability with
-`uv run --offline --no-config scripts/sync-knowledge.py status --profile work`. Status reads selected
+From the skill directory, use the helper defined during setup to check
+selection and availability offline.
+
+```sh
+UV_OFFLINE=1 review_sources list --profile work
+UV_OFFLINE=1 review_sources status --profile work
+```
+
+Status reads selected
 local files to check decoding and compute SHA-256. Only the documented metadata
 fields, file path and digest are returned.
 Treat output, paths and error messages as private.

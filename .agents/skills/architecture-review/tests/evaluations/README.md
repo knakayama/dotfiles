@@ -14,7 +14,8 @@ Keep reports and run records outside Git.
 ```sh
 run=$(mktemp -d)
 for case_id in maple quartz cedar; do
-  uv run --no-config tests/evaluations/prepare.py "$case_id" "$run/$case_id"
+  uv run --offline --no-config --no-env-file --no-project --isolated --python '>=3.15' python -I \
+    tests/evaluations/prepare.py "$case_id" "$run/$case_id"
 done
 ```
 

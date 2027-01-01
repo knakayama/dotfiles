@@ -21,7 +21,7 @@ this workflow. Never sync during a review or send materials to external services
    private material, confirm the device, storage, agent and model are approved. If
    uncertain, stop before accessing the profile and request clarification.
 5. From the installed skill directory run
-   `uv run --offline --no-config scripts/sync-knowledge.py status`.
+   `uv run --offline --no-config --no-env-file --no-project --isolated --python '>=3.15' python -I scripts/sync-knowledge.py status`.
    Append `--profile NAME` only for an explicit profile. Use only the returned sources.
    Any error means **incomplete**. Record gaps, retain usable evidence and never
    infer compliance or silently substitute another profile. Do not search for local files.
