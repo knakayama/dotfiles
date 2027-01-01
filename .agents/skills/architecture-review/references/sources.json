@@ -1,0 +1,14 @@
+[
+  {
+    "id": "sorane",
+    "name": "AI-Driven Secure-by-Design Architecture & Engineering",
+    "domains": ["security"],
+    "type": "knowledge",
+    "classification": "public",
+    "authority": "advisory",
+    "version": "1.0",
+    "method": "sorane-text",
+    "url": "https://sorane.dev/books/security/llms-full.txt",
+    "location": "knowledge/sorane"
+  }
+]

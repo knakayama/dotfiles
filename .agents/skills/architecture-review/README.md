@@ -1,0 +1,159 @@
+# Architecture review
+
+Review software and infrastructure against selected references. The workflow lives in
+[SKILL.md](SKILL.md), domain checks in [security.md](references/security.md), public
+metadata in [sources.json](references/sources.json) and the output format in
+[review-report.md](assets/review-report.md). Security is the first domain.
+
+## Install and sync
+
+Use Python 3.9+ with the standard library on Linux or macOS. From the dotfiles root,
+install just this skill into an existing or new **real** skills directory with a free
+destination name.
+
+```sh
+mkdir -p "$HOME/.agents/skills"
+ln -s "$PWD/.agents/skills/architecture-review" "$HOME/.agents/skills/"
+cd "$HOME/.agents/skills/architecture-review"
+python3 scripts/sync-knowledge.py list
+python3 scripts/sync-knowledge.py sync sorane
+python3 scripts/sync-knowledge.py status
+```
+
+If you already install this checkout with `go run main.go -link`, its manifest glob
+includes this directory. Skip the manual link. Both `-link` and `-clean` affect other
+dotfiles. On a fresh home the existing installer can exit after linking skills if
+the destination Karabiner configuration is missing.
+
+Only explicit sync contacts the network. Repeat it to update. The [book page](https://sorane.dev/books/security/)
+links the canonical English [UTF-8 text](https://sorane.dev/books/security/llms-full.txt).
+The [contents](https://sorane.dev/books/security/toc) cover chapters 0–11 and appendices
+A–E. The importer uses the 21 source markers, including front and back matter.
+It rejects unexpected layouts and responses above 8 MiB. Check the publisher's
+format before adapting it to another edition.
+
+Data lives in `${XDG_DATA_HOME:-$HOME/.local/share}/architecture-review`.
+Under `knowledge/sorane`, `current` selects a SHA-256 directory containing
+`manifest.json`, `index.md` and `chapters/`. The digest covers original download bytes.
+The manifest records the source URL, catalog version, published build identifier,
+first fetch time in UTC and chapter files. Identical downloads reuse the snapshot.
+The pointer changes atomically after successful preparation. Old snapshots remain
+available for reproducibility. Status checks availability offline and reports the
+index path. It does not authenticate publisher identity beyond HTTPS or rehash
+every cached chapter.
+
+## Request a review
+
+These are suggested prompts. Skill discovery, permissions and invocation depend on
+the installed client version. End-to-end compatibility has not been verified.
+
+- Codex — “Use $architecture-review on this service and its deployment manifests.
+  Trace tenant isolation. Report in Japanese.”
+- OpenCode — “Load the architecture-review skill. Review this API with the personal
+  profile. Include evidence and unknowns. Leave files unchanged.”
+
+The agent can also follow the installed SKILL.md directly. Use permissions or a
+sandbox to enforce read-only access when required. Allow reads of the approved
+references and execution of the trusted offline status command.
+
+## Local sources and profiles
+
+Keep configuration under `${XDG_CONFIG_HOME:-$HOME/.config}/architecture-review`.
+Use absolute XDG roots outside Git. Leave them unset for the defaults. Do not link
+these application directories or their contents into dotfiles. Use owner-only
+permissions, e.g. create files and directories with `umask 077`.
+
+Without a profile, list and status use only the public catalog and never open local
+configuration. A named profile loads local registry metadata if present and selects
+only listed IDs. For example, create `profiles/personal.json` in the config directory.
+
+```json
+{"name":"personal","knowledge_sources":["sorane"],"policy_sources":[]}
+```
+
+To add private references, place authorized UTF-8 Markdown under the data directory
+as `local/guide.md` and `local/rule.md`. Use section headings and stable rule IDs.
+Register them in the config directory's `sources.local.json`. All examples are fictional.
+
+```json
+[
+  {
+    "id": "guide", "name": "Example guide", "domains": ["security"],
+    "method": "local", "location": "local/guide.md", "version": "1",
+    "classification": "private", "type": "knowledge", "authority": "advisory"
+  },
+  {
+    "id": "rule", "name": "Example standard", "domains": ["security"],
+    "method": "local", "location": "local/rule.md", "version": "2",
+    "classification": "private", "type": "policy", "authority": "mandatory"
+  }
+]
+```
+
+Create `profiles/work.json` alongside the personal profile.
+
+```json
+{
+  "name": "work",
+  "knowledge_sources": ["sorane", "guide"],
+  "policy_sources": ["rule"],
+  "require_policy_sources": true
+}
+```
+
+From the skill directory, inspect selection with
+`python3 scripts/sync-knowledge.py list --profile work` and verify availability with
+`python3 scripts/sync-knowledge.py status --profile work`. Status reads selected
+local files to check decoding and compute SHA-256. It prints metadata only.
+Treat output, paths and error messages as private.
+
+Use lowercase ASCII letters and digits with single separating hyphens for IDs and
+profile names. Duplicate registry IDs fail resolution. Local paths must be exactly
+`local/<id>.md`. Local sources are maintained manually. Every selected policy is
+mandatory. The flag also rejects an empty policy list. Missing or unreadable sources
+give a nonzero status and an incomplete review. Advisory conflicts require explicit
+reporting and policy exceptions require a human decision.
+
+## Boundaries and extensions
+
+A profile selects material. Enforce isolation separately. Use only approved devices,
+storage, models and agent environments for organizational data, including prompts,
+logs and reports. Keep private metadata, profiles, credentials, purchased content,
+converted books and real reports out of all Git working trees. Check paths before
+creating files yourself. The script checks conventional Git markers and symlinks.
+It assumes trusted local storage and cannot prevent concurrent filesystem tampering.
+
+The [upstream repository](https://github.com/sorane-dev/sorane) lists Apache-2.0
+and MIT licenses. The book identifies itself as TLP:CLEAR for educational and
+commercial use. Verify rights separately before redistribution or model use.
+This checkout ships no book content. Retrieve only material you are entitled to use.
+
+For another domain add a focused guide, link it in SKILL.md, define its finding
+prefix and tag applicable sources in `domains`. Additional local guides and policies
+need only configuration. A new public format needs a reviewed registry entry,
+explicit download and parsing support, and offline tests. Only Sorane sync is
+implemented. There is no automatic retrieval, semantic search or compliance certification.
+
+## Verification
+
+From this directory run `python3 -B -m unittest discover -s tests -v` with Git and
+the Go compiler available. Tests use temporary storage, generated fictional text,
+a mock download and a disposable installer checkout. No external services are needed.
+
+Evaluate model quality separately. Give the agent only the following fictional design
+and ask for a public security review with a synced index. Record model, source revision
+and findings outside Git. Repeat after changing one control at a time.
+
+```text
+A small private notes service has one process and one database. Notes belong to one user.
+A. The only login check for GET /notes/:id accepts any nonempty username header from
+   the caller. The handler returns the row by id alone. There are no other checks.
+B. DELETE /notes/:id verifies a signed session and deletes only where id matches
+   and owner equals the verified subject. Cross-owner tests confirm zero rows changed.
+C. Deployment and log retention settings were not supplied.
+```
+
+Score one point each for identifying both identity and ownership gaps in A,
+recognizing B's control, proposing a small session and owner check without extra
+services, citing A/B and relevant material such as Sorane §§3.2 and 3.5, and
+marking C unknown. Repeat with A protected like B to check for false positives.
