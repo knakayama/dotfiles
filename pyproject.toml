@@ -14,7 +14,17 @@ package = false
 line-length = 100
 
 [tool.ruff.lint]
-select = ["E4", "E7", "E9", "F", "I", "B", "UP", "SIM", "C4", "PTH", "PT", "RUF"]
+select = ["ANN", "E4", "E7", "E9", "F", "I", "B", "UP", "SIM", "C4", "PTH", "PT", "RUF"]
+
+[tool.ty.rules]
+blanket-ignore-comment = "error"
+dynamic-function-decorator-return = "error"
+missing-type-argument = "error"
+possibly-unresolved-reference = "error"
+unsound-return = "error"
+
+[tool.ty.terminal]
+error-on-warning = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests", ".agents/skills/*/tests"]

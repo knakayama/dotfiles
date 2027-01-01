@@ -6,6 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 from unittest.mock import patch
+from urllib.request import Request
 
 import pytest
 
@@ -14,7 +15,7 @@ SCRIPT = SKILL / "scripts/sync-knowledge.py"
 MAIN = runpy.run_path(str(SCRIPT))["main"]
 
 
-def fixture():
+def fixture() -> bytes:
     numbers = [0, 0, 0, *range(1, 12), *range(90, 96), 99]
     book = "# Sample (SORANE-SEC-BOOK)\n\n"
     for i, number in enumerate(numbers):
@@ -31,13 +32,13 @@ class Response(io.BytesIO):
 class Sandbox:
     payload: bytes | Exception | None = None
 
-    def __init__(self, home: Path, capture: pytest.CaptureFixture[str]):
+    def __init__(self, home: Path, capture: pytest.CaptureFixture[str]) -> None:
         self.home = home
         self.data = home / "data/architecture-review"
         self.config = home / "config/architecture-review"
         self.capture = capture
 
-    def download(self, request, timeout):
+    def download(self, request: Request, timeout: float) -> Response:
         assert request.full_url == "https://sorane.dev/books/security/llms-full.txt"
         if isinstance(self.payload, Exception):
             raise self.payload
@@ -120,7 +121,7 @@ def test_failed_candidate_validation_preserves_pointer(sandbox: Sandbox) -> None
     sandbox.payload = fixture().replace(b"fictional", b"new")
     rename = Path.rename
 
-    def damage_candidate(stage, target):
+    def damage_candidate(stage: Path, target: Path) -> None:
         rename(stage, target)
         (target / "index.md").write_bytes(b"")
 
@@ -391,3 +392,19 @@ def test_invalid_ids(sandbox: Sandbox, args: tuple[str, ...]) -> None:
     with pytest.raises(SystemExit) as error:
         sandbox.cli(*args)
     assert error.value.code == 2
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [("name", " "), ("version", 1), ("domains", ["security", None]), ("classification", "private")],
+)
+def test_invalid_public_metadata(
+    sandbox: Sandbox, monkeypatch: pytest.MonkeyPatch, field: str, value: object
+) -> None:
+    source = json.loads(sandbox.cli("list"))
+    source[field] = value
+    registry = sandbox.home / "sources.json"
+    registry.write_text(json.dumps([source]))
+    monkeypatch.setitem(MAIN.__globals__, "REGISTRY", registry)
+    with pytest.raises(ValueError, match="non-public" if field == "classification" else field):
+        sandbox.cli("list")

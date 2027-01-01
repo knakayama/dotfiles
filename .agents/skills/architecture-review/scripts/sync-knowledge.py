@@ -12,10 +12,11 @@ import os
 import re
 import sys
 import tempfile
+from collections.abc import Iterable
 from datetime import UTC, datetime
 from http.client import HTTPException
 from pathlib import Path
-from typing import TypedDict
+from typing import Literal, NotRequired, TypedDict, TypeGuard
 from urllib.request import Request, urlopen
 from uuid import uuid4
 
@@ -23,13 +24,34 @@ SORANE_SECTIONS = [0, 0, 0, *range(1, 12), *range(90, 96), 99]
 REGISTRY = Path(__file__).resolve().parents[1] / "references/sources.json"
 
 
-def identifier(value):
+class Source(TypedDict):
+    id: str
+    name: str
+    domains: list[str]
+    type: str
+    classification: str
+    authority: str
+    version: str
+    method: str
+    location: str
+    url: NotRequired[str]
+
+
+class FileRecord(TypedDict):
+    size: int
+    sha256: str
+
+
+type Metadata = dict[str, object]
+
+
+def identifier(value: object) -> str:
     if not isinstance(value, str) or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", value):
         raise ValueError("invalid source or profile ID")
     return value
 
 
-def external(path):
+def external(path: Path) -> Path:
     for parent in (path, *path.parents):
         marker = parent / ".git"
         if marker.is_file() or (marker / "HEAD").exists() or parent.name == ".git":
@@ -37,7 +59,7 @@ def external(path):
     return path
 
 
-def base(kind):
+def base(kind: Literal["CONFIG", "DATA"]) -> Path:
     default = ".config" if kind == "CONFIG" else ".local/share"
     root = Path(os.getenv(f"XDG_{kind}_HOME") or Path.home() / default)
     if not root.is_absolute():
@@ -45,15 +67,15 @@ def base(kind):
     return child(root.resolve(), "architecture-review")
 
 
-def child(root, relative):
+def child(root: Path, relative: str) -> Path:
     path = root / relative
     if root not in path.parents or path.resolve() != path or path.is_symlink():
         raise ValueError(f"unsafe path: {path}")
     return external(path)
 
 
-def read_json(path):
-    def unique_keys(pairs):
+def read_json(path: Path) -> object:
+    def unique_keys(pairs: list[tuple[str, object]]) -> Metadata:
         obj = dict(pairs)
         if len(obj) != len(pairs):
             raise ValueError("duplicate JSON key")
@@ -62,11 +84,11 @@ def read_json(path):
     return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_keys)
 
 
-def digest(raw):
+def digest(raw: bytes) -> str:
     return hashlib.sha256(raw).hexdigest()
 
 
-def valid_chapters(names):
+def valid_chapters(names: object) -> TypeGuard[list[str]]:
     return (
         isinstance(names, list)
         and len(set(names)) == len(SORANE_SECTIONS)
@@ -75,9 +97,9 @@ def valid_chapters(names):
     )
 
 
-def split_book(raw):
+def split_book(raw: bytes) -> tuple[dict[str, str], str]:
     text = raw.decode("utf-8").replace("\r\n", "\n")
-    parts = re.split(r"^---\n\nSource: ([^\n]+)\n\n", text, flags=re.M)
+    parts: list[str] = re.split(r"^---\n\nSource: ([^\n]+)\n\n", text, flags=re.M)
     names = parts[1::2]
     if (
         "SORANE-SEC-BOOK" not in parts[0]
@@ -89,7 +111,8 @@ def split_book(raw):
     build = re.search(r"^\| Build Identifier \| ([^|\n]+) \|$", parts[-1], re.M)
     if not build or any(not body.strip() for body in chapters.values()):
         raise ValueError("incomplete book or missing build identifier")
-    return chapters, build[1]
+    revision: str = build.group(1)
+    return chapters, revision
 
 
 class Section(TypedDict):
@@ -133,15 +156,17 @@ def section_index(body: str) -> list[Section]:
     return sections
 
 
-def section_path(name):
+def section_path(name: str) -> str:
     return "sections/" + name[:-3] + ".json"
 
 
-def file_record(raw):
+def file_record(raw: bytes) -> FileRecord:
     return {"size": len(raw), "sha256": digest(raw)}
 
 
-def verify_snapshot(folder, source, key, expected=None):
+def verify_snapshot(
+    folder: Path, source: Source, key: str, expected: Metadata | None = None
+) -> Metadata:
     manifest = read_json(child(folder, "manifest.json"))
     if not isinstance(manifest, dict) or any(manifest.get(k) != v for k, v in source.items()):
         raise ValueError("snapshot source mismatch")
@@ -182,20 +207,24 @@ def verify_snapshot(folder, source, key, expected=None):
     )
 
 
-def current_folder(root):
+def current_folder(root: Path) -> Path:
     name = child(root, "current").read_text(encoding="ascii").strip()
     if not re.fullmatch("[0-9a-f]{64}(-[0-9a-f]{32})?", name):
         raise ValueError("invalid snapshot ID")
     return child(root, name)
 
 
-def snapshot(root, source):
+def snapshot(root: Path, source: Source) -> Metadata:
     folder = current_folder(root)
     return verify_snapshot(folder, source, folder.name[:64])
 
 
-def prepare_snapshot(root, stage, source, manifest):
+def prepare_snapshot(
+    root: Path, stage: Path, source: Source, manifest: Metadata
+) -> tuple[Path, Metadata]:
     key = manifest["sha256"]
+    if not isinstance(key, str):
+        raise ValueError("invalid snapshot digest")
     target = child(root, key)
     try:
         active = current_folder(root)
@@ -213,8 +242,10 @@ def prepare_snapshot(root, stage, source, manifest):
     return target, verify_snapshot(target, source, key, manifest)
 
 
-def sync(source):
+def sync(source: Source) -> Metadata:
     root = child(base("DATA"), source["location"])
+    if "url" not in source:
+        raise ValueError("missing public source URL")
     request = Request(source["url"], headers={"User-Agent": "architecture-review/1.0"})
     with urlopen(request, timeout=30) as response:
         raw = response.read(8 * 1024 * 1024)
@@ -246,7 +277,7 @@ def sync(source):
         data = "".join(index).encode("utf-8")
         (stage / "index.md").write_bytes(data)
         files["index.md"] = file_record(data)
-        manifest = dict(
+        manifest: Metadata = dict(
             source,
             revision=revision,
             sha256=digest(raw),
@@ -265,35 +296,59 @@ def sync(source):
     return result
 
 
-def local_metadata(item):
-    key = item["id"]
+def registry(path: Path) -> list[Metadata]:
+    entries = read_json(path)
+    if not isinstance(entries, list):
+        raise ValueError("source registry must be an array of objects")
+    result: list[Metadata] = []
+    for entry in entries:
+        if not isinstance(entry, dict):
+            raise ValueError("source registry entries must be objects")
+        result.append(entry)
+    return result
+
+
+def source_metadata(item: Metadata, *, public: bool) -> Source:
+    key = identifier(item["id"])
+
+    def field(name: str) -> str:
+        value = item[name]
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError(f"invalid {name} for source: {key}")
+        return value
+
+    domains = item["domains"]
     if (
-        item["method"] != "local"
-        or item["location"] != f"local/{key}.md"
-        or item["classification"] != "private"
-        or not isinstance(item["domains"], list)
-        or not item["domains"]
-        or not all(
-            isinstance(value, str) and value.strip()
-            for value in [item["name"], item["version"], *item["domains"]]
-        )
+        not isinstance(domains, list)
+        or not domains
+        or not all(isinstance(domain, str) and domain.strip() for domain in domains)
+    ):
+        raise ValueError(f"invalid domains for source: {key}")
+    source = Source(
+        id=key,
+        name=field("name"),
+        domains=domains,
+        type=field("type"),
+        authority=field("authority"),
+        classification=field("classification"),
+        version=field("version"),
+        method=field("method"),
+        location=field("location"),
+    )
+    if public:
+        if source["classification"] != "public":
+            raise ValueError("non-public entry in public registry")
+        source["url"] = field("url")
+    elif (
+        source["method"] != "local"
+        or source["location"] != f"local/{key}.md"
+        or source["classification"] != "private"
     ):
         raise ValueError(f"invalid local source: {key}")
-    fields = (
-        "id",
-        "name",
-        "type",
-        "authority",
-        "domains",
-        "classification",
-        "version",
-        "method",
-        "location",
-    )
-    return {field: item[field] for field in fields}
+    return source
 
 
-def selection(profile, public):
+def selection(profile: str | None, public: list[Source]) -> Iterable[tuple[str, Source | None]]:
     sources = {item["id"]: item for item in public}
     if len(sources) != len(public):
         raise ValueError("duplicate public source ID")
@@ -315,31 +370,29 @@ def selection(profile, public):
             if identifier(key) in requested:
                 raise ValueError("duplicate profile selection")
             requested[key] = (kind, authority)
+    private: dict[str, Metadata] = {}
     if requested.keys() - sources.keys():
         local = child(config, "sources.local.json")
-        entries = read_json(local) if local.exists() else []
-        if not isinstance(entries, list):
-            raise ValueError("local registry must be an array")
+        entries = registry(local) if local.exists() else []
         for entry in entries:
             key = identifier(entry["id"])
-            if key in sources:
+            if key in sources or key in private:
                 raise ValueError("duplicate source ID")
-            sources[key] = entry
-    selected = {}
+            private[key] = entry
+    selected: dict[str, Source | None] = {}
     for key, expected in requested.items():
         item = sources.get(key)
-        if item is not None:
-            if (item["type"], item["authority"]) != expected:
-                raise ValueError(f"wrong source type or authority: {key}")
-            if item not in public:
-                item = local_metadata(item)
+        if key in private:
+            item = source_metadata(private[key], public=False)
+        if item is not None and (item["type"], item["authority"]) != expected:
+            raise ValueError(f"wrong source type or authority: {key}")
         selected[key] = item
     if not selected:
         raise ValueError("empty profile")
     return selected.items()
 
 
-def status(item):
+def status(item: Source) -> Metadata:
     path = child(base("DATA"), item["location"])
     if item["method"] == "sorane-text":
         return snapshot(path, item)
@@ -354,14 +407,14 @@ def status(item):
 ERRORS = (OSError, HTTPException, ValueError, KeyError, TypeError, RuntimeError)
 
 
-def main():
+def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("sync").add_argument("id", type=identifier)
     for command in ["list", "status"]:
         commands.add_parser(command).add_argument("--profile", type=identifier)
     args = parser.parse_args()
-    public = read_json(REGISTRY)
+    public = [source_metadata(entry, public=True) for entry in registry(REGISTRY)]
     if args.command == "sync":
         source = next((s for s in public if s["id"] == args.id), None)
         if not source or source["method"] != "sorane-text":
