@@ -1,8 +1,3 @@
-# /// script
-# requires-python = ">=3.15"
-# dependencies = []
-# ///
-
 """Manage public snapshots and resolve explicitly selected local references."""
 
 import argparse

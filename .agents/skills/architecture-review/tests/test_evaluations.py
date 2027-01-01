@@ -50,7 +50,7 @@ def test_rubrics_match_scenarios(case: str, count: int) -> None:
 
 def prepare(case: str, dest: Path) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        [sys.executable, FIXTURES / "prepare.py", case, dest], capture_output=True, text=True
+        [sys.executable, "-I", FIXTURES / "prepare.py", case, dest], capture_output=True, text=True
     )
 
 
@@ -58,6 +58,7 @@ def prepare(case: str, dest: Path) -> subprocess.CompletedProcess[str]:
 def test_each_packet_contains_only_one_scenario_and_runtime(tmp_path: Path, case: str) -> None:
     expected = {
         "SKILL.md",
+        "scripts/review-sources.sh",
         "scripts/sync-knowledge.py",
         "references/security.md",
         "references/sources.json",
@@ -75,9 +76,7 @@ def test_each_packet_contains_only_one_scenario_and_runtime(tmp_path: Path, case
     copied = root / "architecture-review"
     for name in expected:
         assert (copied / name).read_bytes() == (SKILL / name).read_bytes()
-    output = subprocess.check_output(
-        [sys.executable, "scripts/sync-knowledge.py", "list"], cwd=copied
-    )
+    output = subprocess.check_output(["sh", "scripts/review-sources.sh", "list"], cwd=copied)
     assert json.loads(output)["id"] == "sorane"
 
 

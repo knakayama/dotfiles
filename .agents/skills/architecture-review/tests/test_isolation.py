@@ -1,7 +1,6 @@
 """Run the documented offline command with a foreign Python search path."""
 
 import os
-import shlex
 import subprocess
 from pathlib import Path
 
@@ -17,13 +16,8 @@ def test_offline_status_ignores_pythonpath(tmp_path: Path) -> None:
     )
     installed = tmp_path / "installed"
     installed.symlink_to(SKILL)
-    command = next(
-        part
-        for part in (installed / "SKILL.md").read_text().split("`")
-        if part.endswith("scripts/sync-knowledge.py status")
-    )
     result = subprocess.run(
-        shlex.split(command),
+        ["sh", "scripts/review-sources.sh", "status"],
         cwd=installed,
         text=True,
         capture_output=True,
@@ -32,3 +26,24 @@ def test_offline_status_ignores_pythonpath(tmp_path: Path) -> None:
     assert not marker.exists()
     assert result.returncode == 1
     assert "incomplete: sorane" in result.stderr
+
+
+def test_launcher_limits_online_setup_to_sync(tmp_path: Path) -> None:
+    uv = tmp_path / "uv"
+    uv.write_text('#!/bin/sh\nprintf "%s\\n" "${UV_OFFLINE-unset}" "$@"\n')
+    uv.chmod(0o700)
+    for args in [[], ["status"], ["list", "--profile", "sync"], ["sync", "sorane"]]:
+        result = subprocess.check_output(
+            ["sh", "scripts/review-sources.sh", *args],
+            cwd=SKILL,
+            env={"PATH": f"{tmp_path}:/usr/bin:/bin"},
+            text=True,
+        ).splitlines()
+        assert result[0] == ("unset" if args[:1] == ["sync"] else "1")
+        assert {"--no-config", "--no-env-file", "--no-project", "--isolated"} <= set(result)
+        assert result[result.index("python") :] == [
+            "python",
+            "-I",
+            "scripts/sync-knowledge.py",
+            *args,
+        ]

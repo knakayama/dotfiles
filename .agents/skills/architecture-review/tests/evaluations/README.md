@@ -9,13 +9,13 @@ Keep reports and run records outside Git.
 1. Freeze the skill commit, model settings, scenario versions, rubrics and Sorane
    revision and hash before collecting reports. Use the same public snapshot for
    each reviewer. Record any missing sources as incomplete coverage.
-2. From the skill directory, prepare a separate packet for each case.
+2. From the dotfiles root, prepare one packet per case using the locked development environment.
 
 ```sh
 run=$(mktemp -d)
 for case_id in maple quartz cedar; do
-  uv run --offline --no-config --no-env-file --no-project --isolated --python '>=3.15' python -I \
-    tests/evaluations/prepare.py "$case_id" "$run/$case_id"
+  uv run --locked --offline python -I .agents/skills/architecture-review/tests/evaluations/prepare.py \
+    "$case_id" "$run/$case_id"
 done
 ```
 

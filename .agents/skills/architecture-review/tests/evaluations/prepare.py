@@ -1,8 +1,3 @@
-# /// script
-# requires-python = ">=3.15"
-# dependencies = []
-# ///
-
 """Prepare one fictional review for transfer into an isolated environment."""
 
 import argparse
@@ -15,6 +10,7 @@ FILES = (
     "SKILL.md",
     "references/security.md",
     "references/sources.json",
+    "scripts/review-sources.sh",
     "scripts/sync-knowledge.py",
     "assets/review-report.md",
 )
