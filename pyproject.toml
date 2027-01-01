@@ -5,7 +5,12 @@ requires-python = ">=3.15"
 dependencies = []
 
 [dependency-groups]
-dev = ["pytest", "ruff", "ty"]
+dev = [
+    "pytest",
+    "ruff",
+    "ty",
+    "yamllint",
+]
 
 [tool.uv]
 package = false

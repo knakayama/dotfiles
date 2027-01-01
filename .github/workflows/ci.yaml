@@ -1,0 +1,76 @@
+name: CI
+
+"on":
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Verify workflow dependency lock
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh extension install github/gh-actions-lock --pin v0.5.1
+          gh actions-lock --verify
+
+      - name: Check workflow syntax
+        run: |
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          archive="$tmp/actionlint.tar.gz"
+          curl --fail --silent --show-error --location --retry 3 \
+            https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz \
+            --output "$archive"
+          printf '%s  %s\n' 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8 "$archive" | sha256sum --check
+          tar -xzf "$archive" -C "$tmp" actionlint
+          "$tmp/actionlint"
+
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.14.0"
+          checksum: 5ef099434875a9c9178db4c6d058b829f9b0619aaf9258ee38dec848acc216b9
+          require-checksums: true
+          enable-cache: false
+
+      - name: Check and install locked Python dependencies
+        run: |
+          uv sync --locked
+          uv run --locked python --version
+
+      - name: Check the review launcher
+        run: sh -n .agents/skills/architecture-review/scripts/review-sources.sh
+
+      - name: Check YAML filenames and syntax
+        run: |
+          if git ls-files --error-unmatch -- '*.yml' >/dev/null 2>&1; then
+            echo "Use .yaml for all YAML files."
+            exit 1
+          fi
+          git ls-files -z -- '*.yaml' .yamllint | xargs -0 uv run --locked yamllint --strict --
+
+      - name: Lint and check Python formatting
+        run: |
+          uv run --locked ruff check .
+          uv run --locked ruff format --check .
+
+      - name: Check Python types
+        run: uv run --locked ty check --output-format github
+
+      - name: Run regression tests
+        run: uv run --locked pytest
