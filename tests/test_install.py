@@ -360,19 +360,28 @@ def test_active_aws_source_still_reports_foreign_parent(repo: Path, home: Path) 
         assert not list(foreign.iterdir())
 
 
-def test_mise_config_coexists_with_personal_tools(repo: Path, home: Path) -> None:
-    rel = Path(".config/mise/conf.d/dotfiles.toml")
+@pytest.mark.parametrize("existing", [True, False])
+def test_mise_config_link_and_cleanup(repo: Path, home: Path, existing: bool) -> None:
+    rel = Path(".config/mise/config.toml")
     (repo / rel).parent.mkdir(parents=True)
     shutil.copy(ROOT / rel, repo / rel)
-    personal = home / ".config/mise/config.toml"
-    personal.parent.mkdir(parents=True)
-    personal.write_text("personal")
-    legacy = home / ".config/rtx"
-    legacy.mkdir()
-    (legacy / "config.toml").write_text("personal")
-    run(repo, "link")
-    assert (home / rel).readlink() == repo / rel
+    config = home / rel
+    extra = config.parent / "conf.d/personal.toml"
+    extra.parent.mkdir(parents=True)
+    extra.write_text("personal")
+    legacy = home / ".config/rtx/config.toml"
+    legacy.parent.mkdir()
+    legacy.write_text("personal")
+    if existing:
+        config.write_text("existing")
+        assert f"conflict: {config}" in run(repo, "link", code=1)
+    else:
+        run(repo, "link")
+        assert config.readlink() == repo / rel
     run(repo, "clean")
-    assert not (home / rel).is_symlink()
-    assert personal.read_text() == "personal"
-    assert (legacy / "config.toml").read_text() == "personal"
+    assert not config.is_symlink()
+    if existing:
+        assert config.read_text() == "existing"
+    else:
+        assert not config.exists()
+    assert extra.read_text() == legacy.read_text() == "personal"

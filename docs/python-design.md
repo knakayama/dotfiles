@@ -10,12 +10,11 @@ Moving [the installer](../install.py) from Go to Python removes the Go
 compiler requirement. Both the installer and the skill use the standard
 library. Git handles submodule updates.
 
-[mise](../.config/mise/conf.d/dotfiles.toml) selects uv. The same file
-works in a fresh checkout and as an installed global configuration.
-Run `mise install uv` to install only uv. CI reads its version from that
-file and uses setup-uv without installing mise, Node or Go. When updating
-uv, update the Linux archive checksum in [CI](../.github/workflows/ci.yaml)
-as well.
+[mise](../.config/mise/config.toml) selects the uv version both in the
+checkout and after installation. Run `mise install uv` to install only uv.
+[CI](../.github/workflows/ci.yaml) uses `jdx/mise-action` with
+`install_args: uv` to read the same pin. Updating uv requires one edit to
+the mise configuration. Node and Go remain optional for Python checks.
 
 The root [project](../pyproject.toml) requires Python 3.15 or later.
 [.python-version](../.python-version) selects 3.15.3 for development.

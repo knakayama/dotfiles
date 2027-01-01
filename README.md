@@ -6,7 +6,7 @@ change in your home directory. The Python installer replaces `main.go`.
 ## Preview and install
 
 Install Git and [mise](https://mise.jdx.dev/getting-started.html) on macOS
-or Linux. From the checkout, review the [tool versions](.config/mise/conf.d/dotfiles.toml)
+or Linux. From the checkout, review the [tool versions](.config/mise/config.toml)
 before trusting the configuration. With mise activated in your shell, run
 
 ```sh
@@ -26,10 +26,10 @@ Check any `migrate`, `blocked` or `conflict` entries before running
   something else occupies the destination. The installer preserves both and
   may process other paths. Resolve conflicts and rerun the command.
 
-The installer links one file under `~/.config/mise/conf.d/`. This makes
-uv, Node and Go available to mise outside the checkout. It preserves
-`~/.config/mise/config.toml`. Check `mise ls --current` for the effective
-versions if your personal configuration also selects these tools.
+The installer links only `~/.config/mise/config.toml`. If you already have
+a personal file there, the installer reports a conflict and preserves it.
+Review both files before choosing your global defaults. Other mise files
+stay in place. Run `mise ls --current` to check which versions take effect.
 The supplied Zsh configuration activates mise in new shells.
 
 Each skill directory with a `SKILL.md` gets its own link. To install only

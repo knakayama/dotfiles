@@ -21,7 +21,7 @@ DOTFILES = (
     ".zsh_alias",
     ".zshrc",
     ".aws/cli/alias",
-    ".config/mise/conf.d/dotfiles.toml",
+    ".config/mise/config.toml",
 )
 CONFIGS = ("direnv", "ghostty", "herdr", "nvim", "pgcli")
 SKILLS = Path(".agents/skills")
