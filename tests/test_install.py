@@ -124,7 +124,13 @@ def test_preserve_conflicts(repo: Path, home: Path, kind: str) -> None:
     before = path.lstat()
     assert "conflict:" in run(repo, "link", code=1)
     run(repo, "clean")
-    assert path.lstat() == before
+    # Reading a symlink can update its access time.
+    after = path.lstat()
+    assert os.path.samestat(before, after)
+    assert after.st_ctime_ns == before.st_ctime_ns
+    assert after.st_mtime_ns == before.st_mtime_ns
+    if path.is_symlink():
+        assert path.readlink() == home / "other"
 
 
 @pytest.mark.parametrize("legacy", [Path(".agents"), SKILLS, Path(".ipython")])
