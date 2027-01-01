@@ -29,14 +29,19 @@ LEGACY = {Path(".agents"), SKILLS}
 RETIRED = (Path(".ipython"), Path(".ipython/profile_default/ipython_config.py"))
 
 
-def links(root: Path, *, include_missing: bool) -> list[Path]:
-    paths = [Path(name) for name in DOTFILES]
-    paths.extend(Path(".config") / name for name in CONFIGS)
-    paths.extend(
-        Path(".agents") / p.name for p in (root / ".agents").glob("*") if p.name != "skills"
+def declared_links() -> set[Path]:
+    return {Path(name) for name in DOTFILES} | {Path(".config") / name for name in CONFIGS}
+
+
+def active_links(root: Path) -> set[Path]:
+    paths = {p for p in declared_links() if (root / p).exists()}
+    paths.update(
+        Path(".agents") / p.name
+        for p in (root / ".agents").glob("*")
+        if p.name != "skills" and p.exists()
     )
-    paths.extend(SKILLS / p.parent.name for p in (root / SKILLS).glob("*/SKILL.md") if p.is_file())
-    return [p for p in paths if include_missing or (root / p).exists()]
+    paths.update(SKILLS / p.parent.name for p in (root / SKILLS).glob("*/SKILL.md") if p.is_file())
+    return paths
 
 
 def points_to(link: Path, root: Path, rel: Path) -> bool:
@@ -63,97 +68,124 @@ def copy_once(source: Path, dest: Path) -> None:
         dest.hardlink_to(stage.name)
 
 
-def manage(root: Path, home: Path, action: str, *, dry_run: bool = False) -> int:
-    """Apply one operation, treating legacy directory links as single entries."""
-    root, home = root.resolve(), home.resolve(strict=True)
-    if root == home:
-        raise ValueError("checkout and home must be distinct")
-    paths = links(root, include_missing=action == "clean")
-    blocked = set()
-    virtual = set()
+def report(state: str, path: Path, *, dry_run: bool) -> None:
+    print(f"{'dry-run ' if dry_run else ''}{state}: {path}")
+
+
+def inspect_parent_directories(
+    root: Path, home: Path, paths: set[Path], action: str, *, dry_run: bool
+) -> tuple[set[Path], set[Path], bool]:
+    blocked: set[Path] = set()
+    virtual: set[Path] = set()
     failed = False
-
-    def report(state: str, path: Path) -> None:
-        print(f"{'dry-run ' if dry_run else ''}{state}: {path}")
-
-    # Never traverse a home-side symlink to create or remove a child.
-    directories = {
-        parent for path in [*paths, KARABINER] for parent in path.parents if parent != Path()
-    }
-    for rel in sorted(directories | LEGACY):
-        if any(parent in blocked for parent in rel.parents):
+    parents = {p for path in paths for p in path.parents if p != Path()}
+    for rel in sorted(parents | LEGACY):
+        if any(p in blocked or p in virtual for p in rel.parents):
             continue
         dest = home / rel
-        if any(parent in virtual for parent in rel.parents):
-            continue
         if rel in LEGACY and points_to(dest, root, rel):
             if action == "status":
-                report("legacy", dest)
+                report("legacy", dest, dry_run=dry_run)
                 blocked.add(rel)
                 continue
-            report("migrate" if action == "link" else "unlink", dest)
+            report("migrate" if action == "link" else "unlink", dest, dry_run=dry_run)
             if not dry_run:
                 dest.unlink()
             if action == "clean":
                 blocked.add(rel)
             elif dry_run:
+                # Preview children as if the legacy link had already been removed.
                 virtual.add(rel)
         elif dest.is_symlink() or (dest.exists() and not dest.is_dir()):
-            report("blocked", dest)
+            report("blocked", dest, dry_run=dry_run)
             blocked.add(rel)
             failed = True
+    return blocked, virtual, failed
 
+
+def collect_cleanup_targets(root: Path, home: Path, active: set[Path]) -> set[Path]:
+    """Consider stale links only under real home directories, from the top down."""
+
+    def accessible(directory: Path) -> bool:
+        current = home
+        for part in directory.parts:
+            current /= part
+            if current.is_symlink() or not current.is_dir():
+                return False
+        return True
+
+    candidates = declared_links() | set(RETIRED)
+    for directory in LEGACY:
+        if accessible(directory):
+            candidates.update(
+                entry.relative_to(home)
+                for entry in (home / directory).iterdir()
+                if entry.is_symlink()
+            )
+    return {
+        rel
+        for rel in candidates - active - LEGACY
+        if accessible(rel.parent) and points_to(home / rel, root, rel)
+    }
+
+
+def manage_link(
+    root: Path, home: Path, rel: Path, action: str, *, dry_run: bool, hidden: bool
+) -> bool:
+    """Return whether a conflict prevented the requested operation."""
+    dest, source = home / rel, root / rel
+    if not hidden and points_to(dest, root, rel):
+        if action == "clean":
+            report("unlink", dest, dry_run=dry_run)
+            if not dry_run:
+                dest.unlink()
+        else:
+            report("linked", dest, dry_run=dry_run)
+    elif not hidden and (dest.is_symlink() or dest.exists()):
+        report("conflict", dest, dry_run=dry_run)
+        return action != "clean"
+    elif action == "link":
+        report("link", dest, dry_run=dry_run)
+        if not dry_run:
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.symlink_to(source)
+    elif action == "status":
+        report("missing", dest, dry_run=dry_run)
+    return False
+
+
+def manage_karabiner(root: Path, home: Path, action: str, *, dry_run: bool) -> None:
+    dest, source = home / KARABINER, root / KARABINER
+    if dest.is_symlink() or dest.exists():
+        report("preserve", dest, dry_run=dry_run)
+    elif action == "status":
+        report("missing", dest, dry_run=dry_run)
+    else:
+        report("copy", dest, dry_run=dry_run)
+        if not dry_run:
+            copy_once(source, dest)
+
+
+def manage(root: Path, home: Path, action: str, *, dry_run: bool = False) -> int:
+    root, home = root.resolve(), home.resolve(strict=True)
+    if root == home:
+        raise ValueError("checkout and home must be distinct")
+    paths = active_links(root)
+    if action != "clean" and (root / KARABINER).is_file():
+        paths.add(KARABINER)
+    blocked, virtual, failed = inspect_parent_directories(
+        root, home, paths, action, dry_run=dry_run
+    )
     if action == "clean":
-        # Earlier installers created absolute links. Never follow a retired parent.
-        for rel in RETIRED:
-            if any((home / parent).is_symlink() for parent in reversed(rel.parents)):
-                continue
-            dest = home / rel
-            if dest.is_symlink() and dest.readlink() == root / rel:
-                paths.append(rel)
-
-        # Include removed skills whose manifest no longer exists.
-        for directory in (Path(".agents"), SKILLS):
-            if directory in blocked or any(p in blocked for p in directory.parents):
-                continue
-            for entry in (home / directory).glob("*"):
-                rel = entry.relative_to(home)
-                if rel != SKILLS and points_to(entry, root, rel):
-                    paths.append(rel)
-
-    for rel in sorted(set(paths) | {KARABINER}):
+        paths.update(collect_cleanup_targets(root, home, paths))
+    for rel in sorted(paths):
         if any(p in blocked for p in rel.parents):
             continue
-        dest, source = home / rel, root / rel
-        hidden = any(p in virtual for p in rel.parents)
         if rel == KARABINER:
-            if action == "clean" or not source.is_file():
-                continue
-            if dest.is_symlink() or dest.exists():
-                report("preserve", dest)
-            elif action == "status":
-                report("missing", dest)
-            else:
-                report("copy", dest)
-                if not dry_run:
-                    copy_once(source, dest)
-        elif not hidden and points_to(dest, root, rel):
-            if action == "clean":
-                report("unlink", dest)
-                if not dry_run:
-                    dest.unlink()
-            else:
-                report("linked", dest)
-        elif not hidden and (dest.is_symlink() or dest.exists()):
-            report("conflict", dest)
-            failed |= action != "clean"
-        elif action == "link":
-            report("link", dest)
-            if not dry_run:
-                dest.parent.mkdir(parents=True, exist_ok=True)
-                dest.symlink_to(source)
-        elif action == "status":
-            report("missing", dest)
+            manage_karabiner(root, home, action, dry_run=dry_run)
+        else:
+            hidden = any(p in virtual for p in rel.parents)
+            failed |= manage_link(root, home, rel, action, dry_run=dry_run, hidden=hidden)
     return int(failed)
 
 

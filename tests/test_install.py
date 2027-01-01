@@ -90,9 +90,9 @@ def test_skills_and_offline_script_from_unrelated_project(repo: Path, home: Path
                 assert link.resolve() == manifest.parent
         assert unrelated.is_dir()
     run(repo, "link")
-    script = home / SKILLS / "architecture-review/scripts/sync-knowledge.py"
+    script = home / SKILLS / "architecture-review/scripts/review-sources.sh"
     output = subprocess.check_output(
-        ["uv", "run", "--offline", "--no-config", "--python", sys.executable, script, "list"],
+        ["sh", script, "list"],
         env={**os.environ, "UV_CACHE_DIR": str(home / "cache")},
         cwd=project,
     )
@@ -309,3 +309,50 @@ def test_karabiner_concurrent_creator(
         manage(repo, home, "link")
     assert list(dest.parent.iterdir()) == [dest]
     assert dest.read_text() == "personal"
+
+
+@pytest.mark.parametrize("parent", [".aws", ".aws/cli"])
+def test_clean_skips_foreign_parent_of_absent_source(repo: Path, home: Path, parent: str) -> None:
+    foreign = home / "external"
+    foreign.mkdir()
+    link = home / parent
+    link.parent.mkdir(exist_ok=True)
+    link.symlink_to(foreign)
+    rel = Path(".aws/cli/alias")
+    target = home / rel
+    target.parent.mkdir(exist_ok=True)
+    target.symlink_to(repo / rel)
+    run(repo, "link")
+    for args in [("clean", "--dry-run"), ("clean",)]:
+        assert ".aws" not in run(repo, *args)
+        assert target.is_symlink()
+        assert link.is_symlink()
+    assert not (home / ".zshrc").is_symlink()
+
+
+@pytest.mark.parametrize(
+    "rel", [Path(".ipython"), Path(".ipython/profile_default/ipython_config.py")]
+)
+def test_retired_checkout_alias(repo: Path, home: Path, rel: Path) -> None:
+    alias = home / "alias"
+    alias.symlink_to(repo)
+    link = home / rel
+    link.parent.mkdir(parents=True, exist_ok=True)
+    link.symlink_to(alias / rel)
+    assert f"dry-run unlink: {link}" in run(repo, "clean", "--dry-run")
+    assert link.is_symlink()
+    run(repo, "clean")
+    assert not link.is_symlink()
+    assert alias.is_symlink()
+
+
+def test_active_aws_source_still_reports_foreign_parent(repo: Path, home: Path) -> None:
+    source = repo / ".aws/cli/alias"
+    source.parent.mkdir(parents=True)
+    source.touch()
+    foreign = home / "external"
+    foreign.mkdir()
+    (home / ".aws").symlink_to(foreign)
+    for action in ("link", "clean"):
+        assert f"blocked: {home / '.aws'}" in run(repo, action, code=1)
+        assert not list(foreign.iterdir())
