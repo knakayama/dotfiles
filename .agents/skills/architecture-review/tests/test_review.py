@@ -130,6 +130,63 @@ class ReviewTest(unittest.TestCase):
         self.assertEqual(json.loads(manifest.read_text()), old)
         self.assertEqual(repaired, json.loads(self.cli("status")))
 
+    def test_section_ranges_and_hierarchy(self):
+        body = ("# Heading\n## Overview ##\nIntro\n### Repeat\n#### Detail\n"
+                "text\n  ### Repeat\n## 次の節\t##\n# End\n### Standalone\nlast")
+        sections = MAIN.__globals__["section_index"](body)
+        self.assertEqual(sections, [
+            dict(level=2, title="Overview", start_line=2, end_line=7),
+            dict(level=3, title="Repeat", start_line=4, end_line=6),
+            dict(level=3, title="Repeat", start_line=7, end_line=7),
+            dict(level=2, title="次の節", start_line=8, end_line=8),
+            dict(level=3, title="Standalone", start_line=10, end_line=11),
+        ])
+
+    def test_section_fences_and_non_headings(self):
+        body = ("## Real\n````md\n## Fake\n```\n### Still fake\n````\n"
+                "  ~~~ py\n## Example\n```\n~~~~\n    ## Indented\n"
+                "##NoSpace\n> ### Quote\n###\tChild\n```\n## Unclosed\n")
+        self.assertEqual(MAIN.__globals__["section_index"](body), [
+            dict(level=2, title="Real", start_line=1, end_line=16),
+            dict(level=3, title="Child", start_line=14, end_line=16),
+        ])
+
+    def test_section_links_and_untrusted_titles(self):
+        title = "[Example](../../local/rule.md) <tag> `field`"
+        self.payload = fixture().replace(
+            b"# Sample 5\n", f"# Sample 5\n## {title}\n### Part\n".encode())
+        result = json.loads(self.cli("sync", "sorane"))
+        index = Path(result["path"])
+        link = "sections/03-sample-5.json"
+        self.assertIn(link, result["sections"])
+        self.assertIn(f"[Sections]({link})", index.read_text())
+        self.assertNotIn("../", index.read_text())
+        self.assertNotIn("sections/00-sample-0.json", index.read_text())
+        self.assertEqual(json.loads((index.parent / "sections/00-sample-0.json").read_text()), [])
+        sections = json.loads((index.parent / link).read_text())
+        self.assertEqual(sections[0]["title"], title)
+        lines = (index.parent / "chapters/03-sample-5.md").read_text().splitlines()
+        self.assertEqual(lines[sections[1]["start_line"] - 1], "### Part")
+        self.assertEqual(sections[1]["end_line"], len(lines))
+        self.assertEqual(result, json.loads(self.cli("sync", "sorane")))
+
+    def test_section_upgrade_and_path_validation(self):
+        self.payload = fixture()
+        before = json.loads(self.cli("sync", "sorane"))
+        manifest = Path(before["path"]).with_name("manifest.json")
+        old = json.loads(manifest.read_text())
+        del old["sections"]
+        manifest.write_text(json.dumps(old))
+        self.cli("status", code=1)
+        after = json.loads(self.cli("sync", "sorane"))
+        self.assertNotEqual(before["path"], after["path"])
+        self.assertEqual(after, json.loads(self.cli("status")))
+        manifest = Path(after["path"]).with_name("manifest.json")
+        invalid = json.loads(manifest.read_text())
+        invalid["sections"][0] = "../other.json"
+        manifest.write_text(json.dumps(invalid))
+        self.cli("status", code=1)
+
     def test_index_only_links_to_validated_chapters(self):
         self.payload = fixture().replace(
             b"Sample 5\n", b"Title](../../../local/rule.md) ![x](https://example.invalid/) [y\n")
@@ -161,6 +218,7 @@ class ReviewTest(unittest.TestCase):
         result = json.loads(self.cli("sync", "sorane"))
         for name, content in [("chapters/03-sample-5.md", b""),
                               ("chapters/03-sample-5.md", b"# Sample 6\n\n"),
+                              ("sections/03-sample-5.json", b"{}\n"),
                               ("index.md", b"modified")]:
             path = Path(result["path"]).parent / name
             original = path.read_bytes()

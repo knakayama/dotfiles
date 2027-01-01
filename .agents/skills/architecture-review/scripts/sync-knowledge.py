@@ -80,6 +80,44 @@ def split_book(raw):
     return chapters, build[1]
 
 
+def section_index(body):
+    """Index ATX sections by inclusive line range, skipping fenced examples."""
+    sections = []
+    pending = []
+    fence = None
+    lines = body.split("\n")
+    if lines[-1] == "":
+        lines.pop()
+    for number, line in enumerate(lines, 1):
+        if fence:
+            if fence.fullmatch(line):
+                fence = None
+            continue
+        opening = re.match(r" {0,3}(`{3,}|~{3,})(.*)", line)
+        if opening:
+            marker, info = opening.groups()
+            if marker[0] == "~" or "`" not in info:
+                # A closing fence must use the same character at least as many times.
+                fence = re.compile(r" {0,3}" + marker + marker[0] + r"*[ \t]*")
+            continue
+        heading = re.fullmatch(r" {0,3}(#{1,3})([ \t].*)?", line)
+        if not heading:
+            continue
+        level = len(heading[1])
+        while pending and pending[-1]["level"] >= level:
+            pending.pop()["end_line"] = number - 1
+        title = re.sub(r"[ \t]+#+[ \t]*$", "", heading[2] or "").strip()
+        if level > 1 and title:
+            entry = dict(level=level, title=title, start_line=number, end_line=len(lines))
+            sections.append(entry)
+            pending.append(entry)
+    return sections
+
+
+def section_path(name):
+    return "sections/" + name[:-3] + ".json"
+
+
 def file_record(raw):
     return {"size": len(raw), "sha256": digest(raw)}
 
@@ -95,15 +133,19 @@ def verify_snapshot(folder, source, key, expected=None):
     datetime.fromisoformat(manifest["fetched_at"])
     if expected and manifest != dict(expected, fetched_at=manifest["fetched_at"]):
         raise ValueError("snapshot differs from download")
-    if "files" not in manifest:
+    if "files" not in manifest or "sections" not in manifest:
         raise ValueError("legacy snapshot, run sync sorane")
-    for relative in ["index.md", *("chapters/" + name for name in names)]:
+    sections = [section_path(name) for name in names]
+    if manifest["sections"] != sections:
+        raise ValueError("invalid section index paths")
+    for relative in ["index.md", *sections, *("chapters/" + name for name in names)]:
         path = child(folder, relative)
         record = manifest["files"][relative]
         if (not path.is_file() or not record["size"] or path.stat().st_size != record["size"]
                 or file_record(path.read_bytes()) != record):
             raise ValueError(f"damaged {relative}, run sync sorane")
     return dict(source, path=str(folder / "index.md"), chapters=names, sha256=key,
+                sections=sections,
                 revision=manifest["revision"], fetched_at=manifest["fetched_at"])
 
 
@@ -151,6 +193,7 @@ def sync(source):
     with tempfile.TemporaryDirectory(dir=root) as tmp:
         stage = Path(tmp) / "book"
         (stage / "chapters").mkdir(parents=True)
+        (stage / "sections").mkdir()
         index = []
         files = {}
         for name, body in chapters.items():
@@ -158,13 +201,20 @@ def sync(source):
             data = body.encode("utf-8")
             (stage / relative).write_bytes(data)
             files[relative] = file_record(data)
+            sections = section_index(body)
+            section_file = section_path(name)
+            data = (json.dumps(sections, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+            (stage / section_file).write_bytes(data)
+            files[section_file] = file_record(data)
             # Keep Markdown syntax out of labels, including links and raw HTML.
             heading = re.search(r"^# ([A-Za-z0-9 ,.&:()'-]+)$", body, re.M)
-            index.append(f"- [{heading[1] if heading else name}]({relative})\n")
+            link = f" [Sections]({section_file})" if sections else ""
+            index.append(f"- [{heading[1] if heading else name}]({relative}){link}\n")
         data = "".join(index).encode("utf-8")
         (stage / "index.md").write_bytes(data)
         files["index.md"] = file_record(data)
         manifest = dict(source, revision=revision, sha256=digest(raw), chapters=list(chapters),
+                        sections=[section_path(name) for name in chapters],
                         files=files, fetched_at=datetime.now(timezone.utc).isoformat())
         (stage / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
         target, result = prepare_snapshot(root, stage, source, manifest)
