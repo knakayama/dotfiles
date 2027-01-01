@@ -50,10 +50,8 @@ without collapsing `..` across symlinks or following the final target.
 Legacy links to this checkout's `.agents` or `.agents/skills` migrate to
 individual entries on install.
 
-An external parent link blocks an active destination. Cleanup separately
-looks for stale links to missing files, retired IPython paths and removed
-skills. It skips candidates under external links. For example, a symlinked
-`~/.aws` does not block cleanup when the checkout has no AWS alias.
+Installation and cleanup use the same list of managed links. Both skip
+destinations beneath external directory links.
 
 Karabiner edits its configuration in place, so the installer copies it only
 when missing. It closes a temporary file in the destination directory before

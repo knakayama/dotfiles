@@ -42,8 +42,7 @@ Run `uv run install.py submodule` to initialize and update Git submodules
 recursively. Git may contact the network.
 
 Preview cleanup with `uv run install.py clean --dry-run`, then run
-`uv run install.py clean`. Cleanup removes links to this checkout,
-including old rtx and IPython links. It preserves personal profiles and history.
+`uv run install.py clean`. Cleanup removes only links managed by this checkout.
 The installer copies a missing Karabiner configuration once and leaves it
 in place on cleanup. Dry runs leave managed paths unchanged, though uv may
 populate its cache and project environment.
