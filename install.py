@@ -9,7 +9,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 DOTFILES = (
-    ".cvimrc",
     ".git-templates",
     ".gitconfig",
     ".ideavimrc",
