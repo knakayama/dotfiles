@@ -34,6 +34,9 @@ uv itself may populate its cache and project environment.
 
 ## Development
 
+See the [Python tooling design](docs/python-design.md) for installation safety,
+skill execution and type checking decisions.
+
 One project manages pytest, Ruff and ty for this repository, including skill code
 and IPython configuration. Run the following from the repository root.
 
