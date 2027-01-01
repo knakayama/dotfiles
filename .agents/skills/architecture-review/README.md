@@ -7,7 +7,7 @@ sources only. Select a profile to include private guidance or mandatory rules.
 ## Install the skill and download Sorane once
 
 Use uv and Python 3.15+ on Linux or macOS. If you already ran
-`uv run install.py link`, skip the next block. To install only this skill,
+`mise dot apply`, skip the next block. To install only this skill,
 run these commands from the dotfiles root with an unused destination name
 and real directories for `~/.agents` and `~/.agents/skills`.
 
@@ -178,7 +178,7 @@ implemented. There is no automatic retrieval, semantic search or compliance cert
 From the dotfiles root, use `uv sync --locked` followed by
 `uv run pytest .agents/skills/architecture-review/tests/` with Git available.
 Skill tests use temporary storage, generated fictional text and a mock download.
-The root installer suite exercises symlink installation in a disposable checkout.
+The root tests use mise to install skills into a temporary home.
 No external services are needed after setup.
 
 Evaluate model quality separately. Give the agent only the following fictional design
