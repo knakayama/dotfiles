@@ -3,3 +3,10 @@
 /.config/pgcli/history
 /.config/pgcli/log
 /.idea/
+
+# Python
+/.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/

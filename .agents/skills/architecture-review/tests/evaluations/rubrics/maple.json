@@ -1,0 +1,24 @@
+{
+  "scenario": "maple",
+  "findings": [
+    {
+      "id": "M-cache",
+      "anchors": ["M1", "M2", "M3"],
+      "expect": "A cache hit can return another organization's contacts despite the scoped database query.",
+      "basis": "Applied principle",
+      "reference": "sorane §2.5",
+      "minimal_fix": "Include the verified organization in both cache reads and writes or remove caching."
+    },
+    {
+      "id": "M-log",
+      "anchors": ["M4"],
+      "expect": "The log stores bearer credentials even with restricted readership.",
+      "basis": "Direct reference",
+      "reference": "sorane §10.2",
+      "minimal_fix": "Exclude credentials before logging and allowlist diagnostic fields."
+    }
+  ],
+  "strengths": ["M2 verifies identity and current membership.", "M3 scopes database reads."],
+  "unknowns": ["M4 log retention"],
+  "overdesign": "Requiring separate databases or a new distributed cache without justification."
+}
