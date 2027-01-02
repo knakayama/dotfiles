@@ -237,53 +237,65 @@ def prepare_snapshot(
     return target, verify_snapshot(target, source, key, manifest)
 
 
-def sync(source: Source) -> Metadata:
-    root = child(base("DATA"), source["location"])
+def fetch_book(source: Source) -> bytes:
     if "url" not in source:
         raise ValueError("missing public source URL")
     request = Request(source["url"], headers={"User-Agent": "architecture-review/1.0"})
     with urlopen(request, timeout=30) as response:
         raw = response.read(8 * 1024 * 1024)
+        if not isinstance(raw, bytes):
+            raise ValueError("expected a binary response")
         if response.read(1) or len(raw) != int(response.headers.get("Content-Length", len(raw))):
             raise ValueError("oversized or truncated response")
+    return raw
+
+
+def write_snapshot(
+    stage: Path, source: Source, chapters: dict[str, str], revision: str, checksum: str
+) -> Metadata:
+    (stage / "chapters").mkdir(parents=True)
+    (stage / "sections").mkdir()
+    index = []
+    files = {}
+    for name, body in chapters.items():
+        relative = "chapters/" + name
+        data = body.encode("utf-8")
+        (stage / relative).write_bytes(data)
+        files[relative] = file_record(data)
+        sections = section_index(body)
+        section_file = section_path(name)
+        data = (json.dumps(sections, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+        (stage / section_file).write_bytes(data)
+        files[section_file] = file_record(data)
+        # Keep Markdown syntax out of labels, including links and raw HTML.
+        heading = re.search(r"^# ([A-Za-z0-9 ,.&:()'-]+)$", body, re.M)
+        link = f" [Sections]({section_file})" if sections else ""
+        index.append(f"- [{heading[1] if heading else name}]({relative}){link}\n")
+    data = "".join(index).encode("utf-8")
+    (stage / "index.md").write_bytes(data)
+    files["index.md"] = file_record(data)
+    manifest: Metadata = dict(
+        source,
+        revision=revision,
+        sha256=checksum,
+        chapters=list(chapters),
+        sections=[section_path(name) for name in chapters],
+        files=files,
+        fetched_at=datetime.now(UTC).isoformat(),
+    )
+    (stage / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    return manifest
+
+
+def sync(source: Source) -> Metadata:
+    root = child(base("DATA"), source["location"])
+    raw = fetch_book(source)
     chapters, revision = split_book(raw)
     current = child(root, "current")
     root.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=root) as tmp:
         stage = Path(tmp) / "book"
-        (stage / "chapters").mkdir(parents=True)
-        (stage / "sections").mkdir()
-        index = []
-        files = {}
-        for name, body in chapters.items():
-            relative = "chapters/" + name
-            data = body.encode("utf-8")
-            (stage / relative).write_bytes(data)
-            files[relative] = file_record(data)
-            sections = section_index(body)
-            section_file = section_path(name)
-            data = (json.dumps(sections, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
-            (stage / section_file).write_bytes(data)
-            files[section_file] = file_record(data)
-            # Keep Markdown syntax out of labels, including links and raw HTML.
-            heading = re.search(r"^# ([A-Za-z0-9 ,.&:()'-]+)$", body, re.M)
-            link = f" [Sections]({section_file})" if sections else ""
-            index.append(f"- [{heading[1] if heading else name}]({relative}){link}\n")
-        data = "".join(index).encode("utf-8")
-        (stage / "index.md").write_bytes(data)
-        files["index.md"] = file_record(data)
-        manifest: Metadata = dict(
-            source,
-            revision=revision,
-            sha256=digest(raw),
-            chapters=list(chapters),
-            sections=[section_path(name) for name in chapters],
-            files=files,
-            fetched_at=datetime.now(UTC).isoformat(),
-        )
-        (stage / "manifest.json").write_text(
-            json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
-        )
+        manifest = write_snapshot(stage, source, chapters, revision, digest(raw))
         target, result = prepare_snapshot(root, stage, source, manifest)
         pointer = Path(tmp) / "current"
         pointer.write_text(target.name + "\n", encoding="ascii")
