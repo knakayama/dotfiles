@@ -64,12 +64,12 @@ jobs:
           git ls-files -z -- '*.yaml' .yamllint | xargs -0 uv run --locked yamllint --strict --
 
       - name: Lint and check Python formatting
-        run: |
-          uv run --locked ruff check .
-          uv run --locked ruff format --check .
+        run: mise run lint
 
       - name: Check Python types
-        run: uv run --locked ty check --output-format github
+        env:
+          TY_OUTPUT_FORMAT: github
+        run: mise run typecheck
 
       - name: Run regression tests
-        run: uv run --locked pytest
+        run: mise run test
