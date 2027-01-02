@@ -14,6 +14,7 @@ task.run_auto_install = false
 "~/.config/mise/config.toml" = { source = ".config/mise/config.toml" }
 "~/.config/nvim" = { source = ".config/nvim" }
 "~/.config/pgcli" = { source = ".config/pgcli" }
+"~/.config/sheldon/plugins.toml" = { source = ".config/sheldon/plugins.toml" }
 "~/.git-templates" = { source = ".git-templates" }
 "~/.gitconfig" = { source = ".gitconfig" }
 "~/.ideavimrc" = { source = ".ideavimrc" }
