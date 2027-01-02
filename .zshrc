@@ -257,29 +257,23 @@ if type aws-vault &>/dev/null; then
   eval "$(aws-vault --completion-script-zsh)"
 fi
 
-if type kind &>/dev/null; then
-  source <(kind completion zsh)
-fi
+_load_zsh_completions() {
+  local cmd
+  for cmd in "$@"; do
+    if (( $+commands[$cmd] )); then
+      source <("$cmd" completion zsh)
+    fi
+  done
+}
 
-if type kubectl &>/dev/null; then
-  source <(kubectl completion zsh)
-fi
-
-if type helm &>/dev/null; then
-  source <(helm completion zsh)
-fi
+_load_zsh_completions kind kubectl helm
 
 if [[ -f "${HOME}/.work.env" ]]; then
   source "${HOME}/.work.env"
 fi
 
-if type colima &>/dev/null; then
-  source <(colima completion zsh)
-fi
-
-if type nerdctl &>/dev/null; then
-  source <(nerdctl completion zsh)
-fi
+_load_zsh_completions colima nerdctl
+unfunction _load_zsh_completions
 
 #THIS MUST BE AT THE END OF THE FILE FOR SDKMAN TO WORK!!!
 export SDKMAN_DIR="$HOME/.sdkman"
