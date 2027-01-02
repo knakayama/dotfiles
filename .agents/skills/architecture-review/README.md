@@ -6,17 +6,19 @@ sources only. Select a profile to include private guidance or mandatory rules.
 
 ## Install the skill and download Sorane once
 
-Use uv and Python 3.15+ on Linux or macOS. If you already ran
-`mise dot apply`, skip the next block. To install only this skill,
-run these commands from the dotfiles root with an unused destination name
-and real directories for `~/.agents` and `~/.agents/skills`.
+The skill requires uv and Python 3.15+ on Linux or macOS. If you already
+ran `mise dot apply` for all dotfiles, skip to the Sorane download.
+
+To install only this skill, review [mise.toml](../../../mise.toml) and run
+these commands from the dotfiles root. Check where `~/.agents` and
+`~/.agents/skills` point first because mise follows parent symlinks.
 
 ```sh
-mkdir -p "$HOME/.agents/skills"
-ln -s "$PWD/.agents/skills/architecture-review" "$HOME/.agents/skills/"
+mise trust
+mise dot apply ~/.agents/skills/architecture-review
 ```
 
-From either installation, download the book and verify that offline status
+Download the book and verify that offline status
 returns the index path and source revision.
 
 ```sh
