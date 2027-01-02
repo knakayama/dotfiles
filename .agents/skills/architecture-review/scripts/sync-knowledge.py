@@ -355,6 +355,40 @@ def source_metadata(item: Metadata, *, public: bool) -> Source:
     return source
 
 
+def read_profile_requirements(config: Path, profile: str) -> dict[str, tuple[str, str]]:
+    settings = read_json(child(config, f"profiles/{identifier(profile)}.json"))
+    if not isinstance(settings, dict) or settings["name"] != profile:
+        raise ValueError("profile name mismatch")
+    required = settings.get("require_policy_sources", False)
+    if not isinstance(required, bool) or (required and not settings["policy_sources"]):
+        raise ValueError("profile requires policy sources")
+    requested: dict[str, tuple[str, str]] = {}
+    for kind, authority in [("knowledge", "advisory"), ("policy", "mandatory")]:
+        ids = settings[kind + "_sources"]
+        if not isinstance(ids, list):
+            raise ValueError("profile selections must be arrays")
+        for value in ids:
+            key = identifier(value)
+            if key in requested:
+                raise ValueError("duplicate profile selection")
+            requested[key] = (kind, authority)
+    if not requested:
+        raise ValueError("empty profile")
+    return requested
+
+
+def load_private_sources(config: Path, public: dict[str, Source]) -> dict[str, Metadata]:
+    private: dict[str, Metadata] = {}
+    local = child(config, "sources.local.json")
+    entries = registry(local) if local.exists() else []
+    for entry in entries:
+        key = identifier(entry["id"])
+        if key in public or key in private:
+            raise ValueError("duplicate source ID")
+        private[key] = entry
+    return private
+
+
 def selection(profile: str | None, public: list[Source]) -> Iterable[tuple[str, Source | None]]:
     sources = {item["id"]: item for item in public}
     if len(sources) != len(public):
@@ -362,30 +396,8 @@ def selection(profile: str | None, public: list[Source]) -> Iterable[tuple[str, 
     if not profile:
         return [(item["id"], item) for item in public]
     config = base("CONFIG")
-    settings = read_json(child(config, f"profiles/{identifier(profile)}.json"))
-    if not isinstance(settings, dict) or settings["name"] != profile:
-        raise ValueError("profile name mismatch")
-    required = settings.get("require_policy_sources", False)
-    if not isinstance(required, bool) or (required and not settings["policy_sources"]):
-        raise ValueError("profile requires policy sources")
-    requested = {}
-    for kind, authority in [("knowledge", "advisory"), ("policy", "mandatory")]:
-        ids = settings[kind + "_sources"]
-        if not isinstance(ids, list):
-            raise ValueError("profile selections must be arrays")
-        for key in ids:
-            if identifier(key) in requested:
-                raise ValueError("duplicate profile selection")
-            requested[key] = (kind, authority)
-    private: dict[str, Metadata] = {}
-    if requested.keys() - sources.keys():
-        local = child(config, "sources.local.json")
-        entries = registry(local) if local.exists() else []
-        for entry in entries:
-            key = identifier(entry["id"])
-            if key in sources or key in private:
-                raise ValueError("duplicate source ID")
-            private[key] = entry
+    requested = read_profile_requirements(config, profile)
+    private = load_private_sources(config, sources) if requested.keys() - sources.keys() else {}
     selected: dict[str, Source | None] = {}
     for key, expected in requested.items():
         item = sources.get(key)
@@ -394,8 +406,6 @@ def selection(profile: str | None, public: list[Source]) -> Iterable[tuple[str, 
         if item is not None and (item["type"], item["authority"]) != expected:
             raise ValueError(f"wrong source type or authority: {key}")
         selected[key] = item
-    if not selected:
-        raise ValueError("empty profile")
     return selected.items()
 
 
