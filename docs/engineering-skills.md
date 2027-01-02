@@ -19,14 +19,12 @@ installation.
   skill with the dollar-sign picker. The mode's `agents/openai.yaml` sets
   `policy.allow_implicit_invocation` to false. Other skills remain discoverable,
   for example `$blast-radius Check the new response format`.
-- **OpenCode** searches the same home location and project ancestors
-  (up to the worktree in v1 and filesystem root in v2). Ask explicitly,
+- **OpenCode 2** searches the same home location and project ancestors
+  up to the filesystem root. Ask explicitly,
   `Use the skill tool to load engineering-mode, then investigate the failing import.`
-  In v2 the tool input is `{"id":"engineering-mode"}`. The metadata key
+  The tool input is `{"id":"engineering-mode"}`. The metadata key
   `opencode/autoinvoke` hides the mode from automatic suggestions while
-  keeping it addressable. In v1 use `skill({ name: "engineering-mode" })`.
-  V1 ignores automatic selection metadata, so explicit use relies on the
-  description and the opening instruction. Skill permissions still apply.
+  keeping it addressable. Skill permissions still apply.
 - **Codex Cloud** needs the files in its own environment. For this repository,
   start a task on a revision containing the skills. For another repository,
   make the checkout available in the environment and use the same mise
@@ -68,9 +66,8 @@ are optional for local edits. The existing writing, review and Git skills
 already cover those workflows. Native discovery and a short table keep
 routing editable without a loader, worker orchestration or model switches.
 
-See the [OpenCode v1](https://github.com/anomalyco/opencode/blob/dev/services/site/src/docs/v1/content/skills.mdx)
-and [v2](https://github.com/anomalyco/opencode/blob/dev/services/site/src/docs/content/skills.mdx)
-guides, [Codex discovery](https://github.com/openai/codex/blob/main/codex-rs/ext/skills/src/host_roots.rs),
+See the [OpenCode 2 guide](https://github.com/anomalyco/opencode/blob/dev/services/site/src/docs/content/skills.mdx),
+[Codex discovery](https://github.com/openai/codex/blob/main/codex-rs/ext/skills/src/host_roots.rs),
 [invocation policy](https://github.com/openai/codex/blob/main/codex-rs/skills/src/assets/samples/skill-creator/references/openai_yaml.md)
 and [Cloud environments](https://developers.openai.com/codex/cloud/environments/).
 
