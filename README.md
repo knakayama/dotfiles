@@ -24,13 +24,16 @@ To limit an operation, append the target paths, for example
 `--force`, which can replace personal files.
 
 ```sh
+mise install sheldon
 mise dot apply
-mise run submodule
 ```
 
-The second command initializes Git submodules recursively and may contact
-the network. New Zsh sessions activate mise. Run `mise ls --current` to check
-which versions take effect.
+Start a new Zsh session. mise makes Sheldon available before plugins load.
+Sheldon downloads the [configured plugins](.config/sheldon/plugins.toml)
+on first use. Run `sheldon lock --update` to refresh unpinned plugins.
+To upgrade zsh-autocomplete, change its tag in that file and run
+`sheldon lock`. Press Tab to insert the first suggestion or Down to
+select another. Ctrl+P and Ctrl+N still search history.
 
 Each skill has a directory link in `mise.toml`. Add one when introducing a
 skill. For a standalone installation and Sorane setup, see the

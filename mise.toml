@@ -14,6 +14,7 @@ task.run_auto_install = false
 "~/.config/mise/config.toml" = { source = ".config/mise/config.toml" }
 "~/.config/nvim" = { source = ".config/nvim" }
 "~/.config/pgcli" = { source = ".config/pgcli" }
+"~/.config/sheldon/plugins.toml" = { source = ".config/sheldon/plugins.toml" }
 "~/.git-templates" = { source = ".git-templates" }
 "~/.gitconfig" = { source = ".gitconfig" }
 "~/.ideavimrc" = { source = ".ideavimrc" }
@@ -25,9 +26,6 @@ task.run_auto_install = false
 "~/.zsh_alias" = { source = ".zsh_alias" }
 "~/.zshrc" = { source = ".zshrc" }
 "~/.config/karabiner/karabiner.json" = { source = ".config/karabiner/karabiner.json", mode = "copy", create_if_missing = true }
-
-[tasks.submodule]
-run = "git submodule update --init --recursive"
 
 [tasks.lint]
 run = ["uv run --locked ruff check .", "uv run --locked ruff format --check ."]

@@ -1,0 +1,32 @@
+shell = "zsh"
+
+[plugins.zsh-completions]
+github = "zsh-users/zsh-completions"
+dir = "src"
+apply = ["fpath"]
+
+[plugins.packer-zsh-completion]
+github = "gunzy83/packer-zsh-completion"
+apply = ["fpath"]
+
+[plugins.zsh-autocomplete]
+github = "marlonrichert/zsh-autocomplete"
+tag = "26.08.04"
+
+[plugins.zsh-history-substring-search]
+github = "zsh-users/zsh-history-substring-search"
+
+[plugins.anyframe]
+github = "mollifier/anyframe"
+
+[plugins.zsh-bd]
+github = "Tarrasch/zsh-bd"
+
+[plugins.ghq-util]
+github = "knakayama/ghq-util"
+
+[plugins.zsh-git-prompt]
+github = "knakayama/zsh-git-prompt"
+
+[plugins.gopath-util]
+github = "knakayama/gopath-util"

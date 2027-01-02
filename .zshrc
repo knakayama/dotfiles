@@ -35,6 +35,10 @@ path=(
   $path
 )
 
+if type mise &>/dev/null; then
+  eval "$(mise activate zsh)"
+fi
+
 if type go &>/dev/null; then
   export GOBIN="$(go env GOPATH)/bin"
   path=("$GOBIN" $path)
@@ -46,7 +50,6 @@ fi
 
 fpath=(
   $(brew --prefix)/share/zsh/site-functions(N-/)
-  ${ANTIBODY_HOME}/zsh-users-zsh-completions/src(N-/)
   ${HOME}/.zsh/completions(N-/)
   ${HOME}/.zfunc(N-/)
   ${HOME}/.zsh/functions(N-/)
@@ -63,13 +66,18 @@ function() {
   done
 }
 
-# enable completion
-autoload bashcompinit
-bashcompinit
-autoload -Uz compinit
-compinit
+if type sheldon &>/dev/null; then
+  eval "$(sheldon source)"
+fi
 
-zstyle ':completion:*' completer _oldlist _complete
+# zsh-autocomplete provides compdef and initializes completion at the first prompt.
+if (( ! $+functions[compdef] )); then
+  autoload -Uz compinit
+  compinit
+fi
+autoload -Uz bashcompinit
+bashcompinit
+
 zstyle ':completion:*' matcher-list 'm:{a-z}={A-Z}'
 
 autoload -Uz add-zsh-hook
@@ -126,27 +134,16 @@ add-zsh-hook chpwd chpwd_recent_dirs
 zstyle ':chpwd:*' recent-dirs-max 200
 
 ####################
-# antibody
+# Plugin key bindings
 ####################
 
-if type antibody &>/dev/null; then
-  export ANTIBODY_HOME="${HOME}/.antibody"
-  [[ -d "$ANTIBODY_HOME" ]] || mkdir "$ANTIBODY_HOME"
-  source <($(brew --prefix antibody)/bin/antibody init)
-
-  antibody bundle zsh-users/zsh-history-substring-search
-  antibody bundle zsh-users/zsh-completions src
-  antibody bundle gunzy83/packer-zsh-completion
-  antibody bundle mollifier/anyframe
-  antibody bundle Tarrasch/zsh-bd
-  antibody bundle knakayama/ghq-util
-  antibody bundle knakayama/zsh-git-prompt
-  antibody bundle knakayama/gopath-util
-
+if (( $+widgets[history-substring-search-up] )); then
   # zsh-users/zsh-history-substring-search
   bindkey -M emacs '^P' history-substring-search-up
   bindkey -M emacs '^N' history-substring-search-down
+fi
 
+if (( $+functions[anyframe-init] )); then
   # mollifier/anyframe settings
   zstyle ":anyframe:selector:" use peco
   if [[ -f "${HOME}/.peco_config.json" ]]; then
@@ -292,15 +289,6 @@ setopt always_last_prompt
 # show time command outputs if command executing time exceeds 1 sec
 REPORTTIME=1
 
-# auto-fu.zsh
-if [[ -f "${HOME}/.zsh/plugin/auto-fu.zsh/auto-fu.zsh" ]]; then
-  source "${HOME}/.zsh/plugin/auto-fu.zsh/auto-fu.zsh"
-  zle-line-init() {
-    auto-fu-init
-  }
-  zle -N zle-line-init
-fi
-
 # direnv
 if type direnv &>/dev/null; then
   eval "$(direnv hook zsh)"
@@ -309,10 +297,6 @@ fi
 # npm completion
 if type npm &>/dev/null; then
   source <(npm completion)
-fi
-
-if type mise &>/dev/null; then
-  eval "$(mise activate zsh)"
 fi
 
 if type terraform &>/dev/null; then
