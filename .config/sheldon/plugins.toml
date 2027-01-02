@@ -9,8 +9,9 @@ apply = ["fpath"]
 github = "gunzy83/packer-zsh-completion"
 apply = ["fpath"]
 
-[plugins.completion]
-inline = "autoload -Uz compinit && compinit"
+[plugins.zsh-autocomplete]
+github = "marlonrichert/zsh-autocomplete"
+tag = "26.08.04"
 
 [plugins.zsh-history-substring-search]
 github = "zsh-users/zsh-history-substring-search"

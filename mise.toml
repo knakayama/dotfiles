@@ -27,9 +27,6 @@ task.run_auto_install = false
 "~/.zshrc" = { source = ".zshrc" }
 "~/.config/karabiner/karabiner.json" = { source = ".config/karabiner/karabiner.json", mode = "copy", create_if_missing = true }
 
-[tasks.submodule]
-run = "git submodule update --init --recursive"
-
 [tasks.lint]
 run = ["uv run --locked ruff check .", "uv run --locked ruff format --check ."]
 

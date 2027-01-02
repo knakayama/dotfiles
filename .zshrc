@@ -66,17 +66,18 @@ function() {
   done
 }
 
-# enable completion
-autoload bashcompinit
-bashcompinit
 if type sheldon &>/dev/null; then
   eval "$(sheldon source)"
-else
+fi
+
+# zsh-autocomplete provides compdef and initializes completion at the first prompt.
+if (( ! $+functions[compdef] )); then
   autoload -Uz compinit
   compinit
 fi
+autoload -Uz bashcompinit
+bashcompinit
 
-zstyle ':completion:*' completer _oldlist _complete
 zstyle ':completion:*' matcher-list 'm:{a-z}={A-Z}'
 
 autoload -Uz add-zsh-hook
@@ -136,11 +137,13 @@ zstyle ':chpwd:*' recent-dirs-max 200
 # Plugin key bindings
 ####################
 
-if type sheldon &>/dev/null; then
+if (( $+widgets[history-substring-search-up] )); then
   # zsh-users/zsh-history-substring-search
   bindkey -M emacs '^P' history-substring-search-up
   bindkey -M emacs '^N' history-substring-search-down
+fi
 
+if (( $+functions[anyframe-init] )); then
   # mollifier/anyframe settings
   zstyle ":anyframe:selector:" use peco
   if [[ -f "${HOME}/.peco_config.json" ]]; then
@@ -285,15 +288,6 @@ setopt always_last_prompt
 
 # show time command outputs if command executing time exceeds 1 sec
 REPORTTIME=1
-
-# auto-fu.zsh
-if [[ -f "${HOME}/.zsh/plugin/auto-fu.zsh/auto-fu.zsh" ]]; then
-  source "${HOME}/.zsh/plugin/auto-fu.zsh/auto-fu.zsh"
-  zle-line-init() {
-    auto-fu-init
-  }
-  zle -N zle-line-init
-fi
 
 # direnv
 if type direnv &>/dev/null; then

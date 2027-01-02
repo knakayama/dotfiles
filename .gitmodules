@@ -1,3 +1,0 @@
-[submodule ".zsh/plugin/auto-fu.zsh"]
-	path = .zsh/plugin/auto-fu.zsh
-	url = https://github.com/hchbaw/auto-fu.zsh.git
