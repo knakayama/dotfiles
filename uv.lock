@@ -19,6 +19,7 @@ source = { virtual = "." }
 [package.dev-dependencies]
 dev = [
     { name = "pytest" },
+    { name = "pyyaml" },
     { name = "ruff" },
     { name = "ty" },
     { name = "yamllint" },
@@ -29,6 +30,7 @@ dev = [
 [package.metadata.requires-dev]
 dev = [
     { name = "pytest" },
+    { name = "pyyaml" },
     { name = "ruff" },
     { name = "ty" },
     { name = "yamllint" },
