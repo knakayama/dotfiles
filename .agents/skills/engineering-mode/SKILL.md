@@ -41,11 +41,8 @@ Scale the depth of investigation to risk. Skip unrelated rows.
 | Check downstream impact or compatibility | `blast-radius` |
 | Verify a change before reporting completion | `principle-prove-it-works` |
 | Review an existing architecture | `architecture-review` |
-| Write human-facing text | `core-message-writing` |
+| Write human-facing text | `principle-core-message-writing` |
 | Edit agent instructions or skills | `agent-config-guidelines` |
-| Draft a commit message only | `creating-conventional-git-commits` |
-| Create commits, including their messages | `git-commits` (delegates message formatting) |
-| Create or reuse a worktree | `git-worktree` |
 | Open a GitHub PR | Load `open-github-pr` if available. Otherwise proceed under project instructions and the normal PR process with the same approvals. |
 
 When principles compete, compare the cost of complexity today with the

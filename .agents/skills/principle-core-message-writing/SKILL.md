@@ -1,5 +1,5 @@
 ---
-name: core-message-writing
+name: principle-core-message-writing
 description: Use when writing or revising any text a human may read — normal replies, progress reports, explanations, review comments, PR descriptions, commit messages, docs, UI copy, code comments — regardless of medium or length. Uses the target reader and the intended after-effect as the axis to make the core message stand out and cut what doesn't help.
 user-invocable: true
 ---

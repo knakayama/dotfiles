@@ -30,8 +30,8 @@ the request and prefer existing tool features over new dependencies or custom co
   and load detailed references only when needed.
 - Keep scripts, assets, references and tests inside each skill. Isolate skill
   execution from the target project's environment and dependencies.
-- Use `core-message-writing` for documentation. Describe the supported workflow
-  and remove stale alternatives when it changes.
+- Use `principle-core-message-writing` for documentation. Describe the supported
+  workflow and remove stale alternatives when it changes.
 
 ## Verify repository behavior
 

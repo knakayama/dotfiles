@@ -62,8 +62,12 @@ installation.
 principles, `architect` and `blast-radius`. The additional
 [Open-Closed Principle](../.agents/skills/principle-open-closed/SKILL.md)
 weighs future change costs against today's complexity. Design comparisons
-are optional for local edits. The existing writing, review and Git skills
-already cover those workflows. Native discovery and a short table keep
+are optional for local edits. The four workflows cover design, impact analysis,
+architecture review and agent configuration.
+
+Use [principle-core-message-writing](../.agents/skills/principle-core-message-writing/SKILL.md)
+for human-facing text, including commit messages. Follow the project's
+conventions for commits and worktrees. Native discovery and a short table keep
 routing editable without a loader, worker orchestration or model switches.
 
 See the [OpenCode 2 guide](https://github.com/anomalyco/opencode/blob/dev/services/site/src/docs/content/skills.mdx),
