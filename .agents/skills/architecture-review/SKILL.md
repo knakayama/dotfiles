@@ -1,6 +1,6 @@
 ---
 name: architecture-review
-description: Use when asked to review software or infrastructure architecture, assess design risks and strengths, or check a design against a selected knowledge or policy profile. The current domain is security.
+description: Use for architecture reviews in a supported domain (currently security), including checks against an explicitly selected profile covering that domain. Skip general design reviews and unrelated quality assessments.
 ---
 
 # Architecture review

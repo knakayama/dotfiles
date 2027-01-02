@@ -1,6 +1,8 @@
 ---
 name: principle-prove-it-works
 description: Use after a change and before claiming a result, including for configuration and generated artifacts.
+metadata:
+  opencode/autoinvoke: "false"
 ---
 
 # Prove it works

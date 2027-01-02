@@ -1,6 +1,8 @@
 ---
 name: principle-model-the-domain
 description: Use when designing data structures or when several branches interpret the same flags or state transitions.
+metadata:
+  opencode/autoinvoke: "false"
 ---
 
 # Model the domain

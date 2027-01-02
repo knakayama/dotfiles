@@ -1,6 +1,8 @@
 ---
 name: principle-foundational-thinking
 description: Use before choosing storage, data structures or access patterns for new logic.
+metadata:
+  opencode/autoinvoke: "false"
 ---
 
 # Start with data ownership

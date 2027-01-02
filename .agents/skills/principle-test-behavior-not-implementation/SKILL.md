@@ -1,6 +1,8 @@
 ---
 name: principle-test-behavior-not-implementation
 description: Use when writing, revising or evaluating a regression test.
+metadata:
+  opencode/autoinvoke: "false"
 ---
 
 # Test observable behavior

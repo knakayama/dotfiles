@@ -1,6 +1,8 @@
 ---
 name: principle-type-system-discipline
 description: Use when designing signatures, mapping schemas or handling optional fields and variants.
+metadata:
+  opencode/autoinvoke: "false"
 ---
 
 # Express constraints in types

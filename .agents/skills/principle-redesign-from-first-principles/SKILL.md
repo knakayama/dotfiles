@@ -1,6 +1,8 @@
 ---
 name: principle-redesign-from-first-principles
 description: Use when a new requirement contradicts an existing assumption or forces repeated exceptions.
+metadata:
+  opencode/autoinvoke: "false"
 ---
 
 # Revisit design assumptions

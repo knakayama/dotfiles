@@ -1,6 +1,8 @@
 ---
 name: principle-laziness-protocol
 description: Use when scoping an implementation, refactoring or considering a new dependency or abstraction.
+metadata:
+  opencode/autoinvoke: "false"
 ---
 
 # Choose the smallest sufficient change

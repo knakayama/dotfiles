@@ -19,10 +19,13 @@ Line count alone says little about maintenance cost.
 
 ## Select by current decision
 
-At entry and each phase change, load only the skills needed now by name
-(or read the corresponding sibling SKILL.md if permitted). Reuse instructions
-already in context. For implementation, match the specific decisions below.
-Scale the depth of investigation to risk. Skip unrelated rows.
+At entry and each phase change, select only the rows relevant to the current
+decision. Reuse instructions already in context. Scale investigation to risk.
+
+Load selected skills by name where supported. Some principles are hidden
+from automatic selection. When permitted, read just the selected sibling
+at `../<name>/SKILL.md` relative to this file. Respect skill and file access
+controls. Never use a file read to bypass a denied or disabled skill.
 
 | When you need to… | Load |
 | --- | --- |
@@ -40,7 +43,7 @@ Scale the depth of investigation to risk. Skip unrelated rows.
 | Write or revise tests | `principle-test-behavior-not-implementation` |
 | Check downstream impact or compatibility | `blast-radius` |
 | Verify a change before reporting completion | `principle-prove-it-works` |
-| Review an existing architecture | `architecture-review` |
+| Review architecture in a supported domain (currently security), including against an explicitly selected profile for that domain | `architecture-review` |
 | Write human-facing text | `principle-core-message-writing` |
 | Decide whether to add a skill, or create, review, restructure, consolidate or retire one | `skill-design` |
 | Write or review other agent instructions | `agent-config-guidelines` |

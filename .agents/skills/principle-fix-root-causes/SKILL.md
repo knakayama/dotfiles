@@ -1,6 +1,8 @@
 ---
 name: principle-fix-root-causes
 description: Use when investigating a defect, incident or unexpected result.
+metadata:
+  opencode/autoinvoke: "false"
 ---
 
 # Fix root causes

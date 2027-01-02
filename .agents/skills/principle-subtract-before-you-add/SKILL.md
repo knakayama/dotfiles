@@ -1,6 +1,8 @@
 ---
 name: principle-subtract-before-you-add
 description: Use before extending a feature that already has overlapping paths, flags or compatibility code.
+metadata:
+  opencode/autoinvoke: "false"
 ---
 
 # Subtract before you add

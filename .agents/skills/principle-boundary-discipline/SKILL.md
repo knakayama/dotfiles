@@ -1,6 +1,8 @@
 ---
 name: principle-boundary-discipline
 description: Use when accepting external input, mapping errors or integrating a framework or service.
+metadata:
+  opencode/autoinvoke: "false"
 ---
 
 # Keep external concerns at boundaries

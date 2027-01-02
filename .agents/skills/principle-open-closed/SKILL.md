@@ -1,6 +1,8 @@
 ---
 name: principle-open-closed
 description: Use when adding requirements, designing extension points or evaluating components that change independently.
+metadata:
+  opencode/autoinvoke: "false"
 ---
 
 # Open-Closed Principle

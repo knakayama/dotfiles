@@ -1,6 +1,8 @@
 ---
 name: principle-minimize-reader-load
 description: Use when reviewing complexity or when a reader must follow several calls or mutations to explain a result.
+metadata:
+  opencode/autoinvoke: "false"
 ---
 
 # Minimize reader load
