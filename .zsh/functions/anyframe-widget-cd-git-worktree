@@ -1,0 +1,38 @@
+local worktrees field directory commit label selection
+local -a entries
+
+worktrees=$(git worktree list --porcelain -z) || return
+
+for field in "${(@0)worktrees}"; do
+  case "$field" in
+    'worktree '*)
+      directory=${field#worktree }
+      ;;
+    'HEAD '*)
+      commit=${field#HEAD }
+      ;;
+    'branch refs/heads/'*)
+      label=${field#branch refs/heads/}
+      ;;
+    detached)
+      label="(detached ${commit[1,12]})"
+      ;;
+    bare)
+      label='(bare)'
+      ;;
+    '')
+      [[ -n "$directory" ]] || continue
+
+      entries+=("${(qqqq)directory}"$'\t'"$label")
+      directory=
+      ;;
+  esac
+done
+
+selection=$(
+  print -rl -- "${entries[@]}" |
+    anyframe-selector-fzf '' --delimiter=$'\t' --with-nth=2.. --no-multi
+) || return
+[[ -n "$selection" ]] || return
+
+print -r -- "${selection%%$'\t'*}" | anyframe-action-execute cd --
