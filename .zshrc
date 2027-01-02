@@ -27,12 +27,11 @@ typeset -U path cdpath fpath manpath
 path=(
   ${HOME}/bin(N-/)
   /opt/homebrew/bin(N-/)
-  ${HOME}/.poetry/bin/poetry(N-/)
   ${HOME}/.local/bin(N-/)
   /opt/homebrew/opt/unzip/bin(N-/)
   /opt/homebrew/opt/curl/bin(N-/)
   ${HOME}/.krew/bin(N-/)
-  /Users/koji.nakayama/.opencode/bin(N-/)
+  ${HOME}/.opencode/bin(N-/)
   $path
 )
 
@@ -68,18 +67,10 @@ function() {
 autoload bashcompinit
 bashcompinit
 autoload -Uz compinit
-compinit # also compinit -u
+compinit
 
 zstyle ':completion:*' completer _oldlist _complete
 zstyle ':completion:*' matcher-list 'm:{a-z}={A-Z}'
-
-# specify ignored patterns whene completing
-# fignore=(.sh)
-
-# specify confirm message when completing
-# LISTMAX=20
-
-#cdpath=(~)
 
 autoload -Uz add-zsh-hook
 
@@ -102,8 +93,6 @@ HISTSIZE=40000
 # saveする量
 SAVEHIST=40000
 
-# no memory duplicate history
-setopt hist_ignore_dups
 setopt hist_ignore_all_dups
 
 # delete unnececally space
@@ -145,8 +134,6 @@ if type antibody &>/dev/null; then
   [[ -d "$ANTIBODY_HOME" ]] || mkdir "$ANTIBODY_HOME"
   source <($(brew --prefix antibody)/bin/antibody init)
 
-  # too slow
-  #antibody bundle zsh-users/zsh-syntax-highlighting
   antibody bundle zsh-users/zsh-history-substring-search
   antibody bundle zsh-users/zsh-completions src
   antibody bundle gunzy83/packer-zsh-completion
@@ -242,35 +229,8 @@ fi
 # PROMPT
 ####################
 
-# PROMPT  -> left prompt
-# RPROMPT -> right prompt
-# PROMPT2 -> prompt when displaying 2 line
-# SPROMPT -> prompt when entering error command
-
-# enable color prompt
-#autoload -U colors; colors
-# prompt theme
-#autoload -U promptinit; promptinit
-# see prompt preview -> prompt -p <theme>
-# see current theme -> prompt -c
-#prompt walters
-
-# use pcre-compatible regexp
-#setopt re_match_pcre
-# eval prompt when showing prompt
-#setopt prompt_subst
-
-# prompt
-# %n -> user name
-# %m -> hostname
-# %~ -> current directory(home directory is ~)
-# %(1,#,$)
-# %f%b same as %{${reset_color}%}?
 if [[ -n "$SSH_TTY" ]]; then
   _ssh_tty="@$(echo "$SSH_TTY" | grep -oE 's[0-9]+')"
-fi
-if [[ -n "$AWS_SESSION_TOKEN" ]]; then
-  _aws="aws"
 fi
 
 source "$(brew --prefix)/opt/kube-ps1/share/kube-ps1.sh"
@@ -300,8 +260,7 @@ else
   export EDITOR="vim"
 fi
 
-# XDG_CONFIG
-export XDG_CONFIG_HOME="${HOME}/.config"
+export XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 
 # use zed
 autoload zed
@@ -315,17 +274,12 @@ autoload zargs
 
 # extended globbing
 setopt extended_glob
-
-# sort matched value
-setopt numericglobsort
+setopt numeric_glob_sort
 
 setopt correct
 
 # recognize variable contained abs path as directory name
 setopt cdable_vars
-
-# remove rprompt
-#setopt transient_rprompt
 
 # display packed list
 setopt list_packed
@@ -334,23 +288,6 @@ setopt list_types
 
 # not display prompt when completing command
 setopt always_last_prompt
-
-# one tab key
-#setopt menu_complete
-
-# ignore case-sensitive matches when globbing
-#unsetopt case_glob
-
-# match dotted files when globbing
-#setopt glob_dots
-
-# sort matched value whne globbing
-setopt numeric_glob_sort
-
-# run-help builtin command
-# not work?
-# [[ -n $(alias run-help) ]] && unalias run-help
-# autoload run-help
 
 # show time command outputs if command executing time exceeds 1 sec
 REPORTTIME=1
@@ -377,7 +314,6 @@ fi
 if type mise &>/dev/null; then
   eval "$(mise activate zsh)"
 fi
-
 
 if type terraform &>/dev/null; then
   complete -o nospace -C terraform terraform
