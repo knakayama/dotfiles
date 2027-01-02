@@ -35,8 +35,8 @@ To upgrade zsh-autocomplete, change its tag in that file and run
 `sheldon lock`. Press Tab to insert the first suggestion or Down to
 select another. Ctrl+P and Ctrl+N still search history.
 
-Each skill has a directory link in `mise.toml`. Add one when introducing a
-skill. For a standalone installation and Sorane setup, see the
+See [Engineering skills](docs/engineering-skills.md) to activate engineering
+mode or add a skill. For standalone installation and Sorane setup, see the
 [architecture review guide](.agents/skills/architecture-review/README.md).
 
 ## Remove dotfiles

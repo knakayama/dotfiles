@@ -1,0 +1,101 @@
+# Engineering skills
+
+Use `engineering-mode` by name for one task. Its
+[decision table](../.agents/skills/engineering-mode/SKILL.md) selects skills
+as the work changes. You can also invoke any principle or workflow directly.
+The mode adds no permissions and has no global AGENTS.md entry.
+
+## Install and activate
+
+In this checkout, project discovery can use `.agents/skills/` directly.
+For other local projects, follow [Preview and install](../README.md#preview-and-install).
+Each directory gets its own link under `~/.agents/skills/`. Keep the checkout
+available. Other skill names remain unmanaged. Start a fresh session after
+installation.
+
+- **Codex CLI** searches `~/.agents/skills` and project `.agents/skills`
+  directories from the working directory up to the repository root.
+  Enter `$engineering-mode Investigate the failing import` or select the
+  skill with the dollar-sign picker. The mode's `agents/openai.yaml` sets
+  `policy.allow_implicit_invocation` to false. Other skills remain discoverable,
+  for example `$blast-radius Check the new response format`.
+- **OpenCode** searches the same home location and project ancestors
+  (up to the worktree in v1 and filesystem root in v2). Ask explicitly,
+  `Use the skill tool to load engineering-mode, then investigate the failing import.`
+  In v2 the tool input is `{"id":"engineering-mode"}`. The metadata key
+  `opencode/autoinvoke` hides the mode from automatic suggestions while
+  keeping it addressable. In v1 use `skill({ name: "engineering-mode" })`.
+  V1 ignores automatic selection metadata, so explicit use relies on the
+  description and the opening instruction. Skill permissions still apply.
+- **Codex Cloud** needs the files in its own environment. For this repository,
+  start a task on a revision containing the skills. For another repository,
+  make the checkout available in the environment and use the same mise
+  preview and targeted apply for the individual skill directories before
+  starting the task. Local home links do not transfer. If the client lists
+  the skill, select `$engineering-mode`. Otherwise give a direct file instruction,
+  for example `Use engineering-mode for this task. Read .agents/skills/engineering-mode/SKILL.md and follow its routing table.`
+  Use the installed home path for a user installation. Cloud clients can
+  differ in discovery and picker support. The file instruction requires
+  readable files and works without a picker.
+
+## Add a principle or workflow
+
+1. Create `.agents/skills/<name>/SKILL.md` following the
+   [Agent Skills specification](https://agentskills.io/specification).
+   Match the directory name in `name` and state the trigger in `description`.
+   Use `principle-<topic>` for one decision criterion with a concrete check.
+   Give a workflow a task name and describe its steps and expected outcome.
+   Refer to relevant principles by name. Keep both usable independently.
+2. Add a trigger to the mode's table and one entry under `[dotfiles]` in
+   `mise.toml`, following the pattern below. Keep optional external skills
+   out of mise and describe their fallback in the table.
+3. Run `mise run check`. Preview and apply in an isolated home with temporary
+   XDG paths. Check the installed file, repeat the apply and try the trigger
+   alongside a task that should skip the skill.
+
+```toml
+"~/.agents/skills/<name>" = { source = ".agents/skills/<name>" }
+```
+
+## Design and sources
+
+[Cursor pstack](https://github.com/cursor/plugins/tree/main/pstack) and its
+[mirror](https://github.com/backnotprop/pstack) informed the mode, twelve
+principles, `architect` and `blast-radius`. The additional
+[Open-Closed Principle](../.agents/skills/principle-open-closed/SKILL.md)
+weighs future change costs against today's complexity. Design comparisons
+are optional for local edits. The existing writing, review and Git skills
+already cover those workflows. Native discovery and a short table keep
+routing editable without a loader, worker orchestration or model switches.
+
+See the [OpenCode v1](https://github.com/anomalyco/opencode/blob/dev/services/site/src/docs/v1/content/skills.mdx)
+and [v2](https://github.com/anomalyco/opencode/blob/dev/services/site/src/docs/content/skills.mdx)
+guides, [Codex discovery](https://github.com/openai/codex/blob/main/codex-rs/ext/skills/src/host_roots.rs),
+[invocation policy](https://github.com/openai/codex/blob/main/codex-rs/skills/src/assets/samples/skill-creator/references/openai_yaml.md)
+and [Cloud environments](https://developers.openai.com/codex/cloud/environments/).
+
+## Upstream pstack notice
+
+```text
+MIT License
+
+Copyright (c) 2026 Lauren Tan
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
