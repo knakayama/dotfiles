@@ -42,7 +42,8 @@ Scale the depth of investigation to risk. Skip unrelated rows.
 | Verify a change before reporting completion | `principle-prove-it-works` |
 | Review an existing architecture | `architecture-review` |
 | Write human-facing text | `principle-core-message-writing` |
-| Edit agent instructions or skills | `agent-config-guidelines` |
+| Decide whether to add a skill, or create, review, restructure, consolidate or retire one | `skill-design` |
+| Write or review other agent instructions | `agent-config-guidelines` |
 | Open a GitHub PR | Load `open-github-pr` if available. Otherwise proceed under project instructions and the normal PR process with the same approvals. |
 
 When principles compete, compare the cost of complexity today with the

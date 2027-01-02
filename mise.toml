@@ -21,6 +21,7 @@ task.run_auto_install = false
 "~/.agents/skills/principle-subtract-before-you-add" = { source = ".agents/skills/principle-subtract-before-you-add" }
 "~/.agents/skills/principle-test-behavior-not-implementation" = { source = ".agents/skills/principle-test-behavior-not-implementation" }
 "~/.agents/skills/principle-type-system-discipline" = { source = ".agents/skills/principle-type-system-discipline" }
+"~/.agents/skills/skill-design" = { source = ".agents/skills/skill-design" }
 "~/.config/direnv" = { source = ".config/direnv" }
 "~/.config/ghostty" = { source = ".config/ghostty" }
 "~/.config/herdr" = { source = ".config/herdr" }

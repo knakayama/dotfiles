@@ -36,6 +36,17 @@ installation.
   differ in discovery and picker support. The file instruction requires
   readable files and works without a picker.
 
+## Design or review a skill
+
+Use [skill-design](../.agents/skills/skill-design/SKILL.md) directly or
+through the mode to decide whether to add, change, combine or retire skills.
+For example, ask `$skill-design Review whether a separate debugging workflow
+would add anything to principle-fix-root-causes.` A review can recommend
+keeping the existing principle without changing files.
+
+For instructions such as AGENTS.md, use `agent-config-guidelines` directly.
+When designing a skill, consult it for the wording of the instructions.
+
 ## Add a principle or workflow
 
 1. Create `.agents/skills/<name>/SKILL.md` following the
@@ -49,7 +60,7 @@ installation.
    out of mise and describe their fallback in the table.
 3. Run `mise run check`. Preview and apply in an isolated home with temporary
    XDG paths. Check the installed file, repeat the apply and try the trigger
-   alongside a task that should skip the skill.
+   alongside a task that should skip it and one that overlaps another skill.
 
 ```toml
 "~/.agents/skills/<name>" = { source = ".agents/skills/<name>" }
@@ -62,8 +73,8 @@ installation.
 principles, `architect` and `blast-radius`. The additional
 [Open-Closed Principle](../.agents/skills/principle-open-closed/SKILL.md)
 weighs future change costs against today's complexity. Design comparisons
-are optional for local edits. The four workflows cover design, impact analysis,
-architecture review and agent configuration.
+are optional for local edits. The five workflows cover implementation design,
+impact analysis, architecture review, agent configuration and skill design.
 
 Use [principle-core-message-writing](../.agents/skills/principle-core-message-writing/SKILL.md)
 for human-facing text, including commit messages. Follow the project's
