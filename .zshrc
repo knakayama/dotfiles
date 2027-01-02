@@ -150,72 +150,11 @@ if (( $+functions[anyframe-init] )); then
     zstyle ":anyframe:selector:peco:" command "peco --rcfile=${HOME}/.peco_config.json"
   fi
 
-  anyframe-source-ghq-repository() {
-    local extra_dirs_script="$HOME/anyframe-extra-dirs.sh"
-
-    ghq list --full-path
-
-    if [[ -f "$extra_dirs_script" ]]; then
-      zsh -f "$extra_dirs_script"
-    fi
-  }
-
-  anyframe-widget-cd-ghq-repository() {
-    local directory
-
-    directory=$(anyframe-source-ghq-repository | anyframe-selector-auto) || return
-    [[ -n "$directory" ]] || return
-
-    print -r -- "${(q)directory}" | anyframe-action-execute cd --
-  }
-
-  anyframe-widget-cd-git-worktree() {
-    local worktrees field directory commit label selection
-    local -a entries
-
-    worktrees=$(git worktree list --porcelain -z) || return
-
-    for field in "${(@0)worktrees}"; do
-      case "$field" in
-        'worktree '*)
-          directory=${field#worktree }
-          ;;
-        'HEAD '*)
-          commit=${field#HEAD }
-          ;;
-        'branch refs/heads/'*)
-          label=${field#branch refs/heads/}
-          ;;
-        detached)
-          label="(detached ${commit[1,12]})"
-          ;;
-        bare)
-          label='(bare)'
-          ;;
-        '')
-          [[ -n "$directory" ]] || continue
-
-          entries+=("${(qqqq)directory}"$'\t'"$label")
-          directory=
-          ;;
-      esac
-    done
-
-    selection=$(
-      print -rl -- "${entries[@]}" |
-        anyframe-selector-fzf '' --delimiter=$'\t' --with-nth=2.. --no-multi
-    ) || return
-    [[ -n "$selection" ]] || return
-
-    print -r -- "${selection%%$'\t'*}" | anyframe-action-execute cd --
-  }
-
-  zle -N anyframe-widget-cd-git-worktree
   bindkey '^xw' anyframe-widget-cd-git-worktree
 
   bindkey '^xr' anyframe-widget-execute-history
   bindkey '^xi' anyframe-widget-put-history
-  bindkey '^xg' anyframe-widget-cd-ghq-repository
+  bindkey '^xg' anyframe-widget-cd-ghq-with-extras
   bindkey '^x^b' anyframe-widget-checkout-git-branch
   bindkey '^xe' anyframe-widget-insert-git-branch
   bindkey '^xt' anyframe-widget-tmux-attach

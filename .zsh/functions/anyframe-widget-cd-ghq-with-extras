@@ -1,0 +1,14 @@
+local extra_dirs_script="$HOME/anyframe-extra-dirs.sh"
+local directory
+
+directory=$(
+  {
+    ghq list --full-path
+    if [[ -f "$extra_dirs_script" ]]; then
+      zsh -f "$extra_dirs_script"
+    fi
+  } | anyframe-selector-auto
+) || return
+[[ -n "$directory" ]] || return
+
+print -r -- "${(q)directory}" | anyframe-action-execute cd --
