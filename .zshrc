@@ -39,22 +39,26 @@ if type mise &>/dev/null; then
   eval "$(mise activate zsh)"
 fi
 
-if type go &>/dev/null; then
-  export GOBIN="$(go env GOPATH)/bin"
+if (( $+commands[go] )) && _gopath=$(go env GOPATH 2>/dev/null) && [[ -n $_gopath ]]; then
+  export GOBIN="${_gopath}/bin"
   path=("$GOBIN" $path)
 fi
+unset _gopath
 
 ####################
 # Completion
 ####################
 
 fpath=(
-  $(brew --prefix)/share/zsh/site-functions(N-/)
   ${HOME}/.zsh/completions(N-/)
   ${HOME}/.zfunc(N-/)
   ${HOME}/.zsh/functions(N-/)
   $fpath
 )
+
+if (( $+commands[brew] )) && _brew_prefix=$(brew --prefix) && [[ -n $_brew_prefix ]]; then
+  fpath=("$_brew_prefix"/share/zsh/site-functions(N-/) $fpath)
+fi
 
 # zsh functions
 function() {
@@ -230,10 +234,17 @@ if [[ -n "$SSH_TTY" ]]; then
   _ssh_tty="@$(echo "$SSH_TTY" | grep -oE 's[0-9]+')"
 fi
 
-source "$(brew --prefix)/opt/kube-ps1/share/kube-ps1.sh"
+if [[ -n $_brew_prefix && -r "$_brew_prefix/opt/kube-ps1/share/kube-ps1.sh" ]]; then
+  source "$_brew_prefix/opt/kube-ps1/share/kube-ps1.sh"
+fi
+unset _brew_prefix
+setopt prompt_subst
 KUBE_PS1_SYMBOL_ENABLE=false
 KUBE_PS1_DIVIDER="|"
-PROMPT='%n${_ssh_tty}$([[ -n "$AWS_SESSION_TOKEN" ]] && echo %{$fg_bold[red]%}@aws%{${reset_color}%}) %F{blue}%~%f%b $(-zsh-git-prompt)$(kube_ps1)[%?]'$'\n''%(!,#,$) '
+PROMPT='%n${_ssh_tty}$([[ -n "$AWS_SESSION_TOKEN" ]] && echo %{$fg_bold[red]%}@aws%{${reset_color}%}) %F{blue}%~%f%b '
+(( $+functions[-zsh-git-prompt] )) && PROMPT+='$(-zsh-git-prompt)'
+(( $+functions[kube_ps1] )) && PROMPT+='$(kube_ps1)'
+PROMPT+='[%?]'$'\n''%(!,#,$) '
 
 ####################
 # Misc Settings
@@ -333,5 +344,7 @@ fi
 
 #THIS MUST BE AT THE END OF THE FILE FOR SDKMAN TO WORK!!!
 export SDKMAN_DIR="$HOME/.sdkman"
-[[ -s "$HOME/.sdkman/bin/sdkman-init.sh" ]] && source "$HOME/.sdkman/bin/sdkman-init.sh"
+if [[ -s "$SDKMAN_DIR/bin/sdkman-init.sh" ]]; then
+  source "$SDKMAN_DIR/bin/sdkman-init.sh"
+fi
 
